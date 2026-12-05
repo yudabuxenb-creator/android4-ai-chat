@@ -4,42 +4,102 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="#F8F9FA"
-    android:padding="8dp">
+    android:padding="6dp">
 
+    <!-- סרגל עליון: חיוג אופציונלי, עריכת מספר, רמקול והקשבה -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingBottom="6dp">
+        android:paddingBottom="4dp">
 
-        <TextView
-            android:id="@+id/tvStatus"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="טוען..."
-            android:textSize="13sp"
-            android:textColor="#444444" />
+        <Button
+            android:id="@+id/btnCall"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:text="חייג"
+            android:textSize="11sp"
+            android:textColor="#FFFFFF"
+            android:background="#188038"
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp" />
+
+        <Button
+            android:id="@+id/btnSetNumber"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:layout_marginLeft="3dp"
+            android:text="מספר"
+            android:textSize="11sp"
+            android:textColor="#444444"
+            android:paddingLeft="6dp"
+            android:paddingRight="6dp" />
 
         <Button
             android:id="@+id/btnSpeaker"
             android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:text="רמקול: כבוי"
-            android:textSize="12sp"
+            android:layout_height="34dp"
+            android:layout_marginLeft="3dp"
+            android:text="רמקול"
+            android:textSize="11sp"
             android:textColor="#1A73E8"
-            android:paddingLeft="10dp"
-            android:paddingRight="10dp" />
+            android:paddingLeft="6dp"
+            android:paddingRight="6dp" />
+
+        <Button
+            android:id="@+id/btnListen"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:layout_marginLeft="3dp"
+            android:text="הקשב"
+            android:textSize="11sp"
+            android:textColor="#B06000"
+            android:paddingLeft="6dp"
+            android:paddingRight="6dp" />
+
+        <TextView
+            android:id="@+id/tvRate"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="135"
+            android:textSize="11sp"
+            android:textColor="#333333" />
+
+        <Button
+            android:id="@+id/btnSlower"
+            android:layout_width="30dp"
+            android:layout_height="34dp"
+            android:text="-"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/btnFaster"
+            android:layout_width="30dp"
+            android:layout_height="34dp"
+            android:text="+"
+            android:textSize="13sp" />
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/tvStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="טוען מנוע דיבור..."
+        android:textSize="12sp"
+        android:textColor="#555555"
+        android:paddingBottom="4dp" />
+
+    <!-- חלון צ'אט -->
     <ScrollView
         android:id="@+id/scrollView"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:background="#FFFFFF"
-        android:padding="8dp">
+        android:padding="6dp">
 
         <LinearLayout
             android:id="@+id/chatContainer"
@@ -48,49 +108,67 @@
             android:orientation="vertical" />
     </ScrollView>
 
+    <!-- חיווי פעולה -->
     <LinearLayout
         android:id="@+id/layoutThinking"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:padding="6dp"
+        android:padding="4dp"
         android:visibility="gone">
 
         <ImageView
             android:id="@+id/ivThinkingStar"
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
             android:src="@drawable/ic_gemini_star" />
 
         <TextView
             android:id="@+id/tvThinkingText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginLeft="8dp"
+            android:layout_marginLeft="6dp"
             android:text="מקריא..."
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:textColor="#1A73E8" />
     </LinearLayout>
 
+    <!-- שורת תגובות מהירות ומקשי DTMF -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:scrollbars="none"
+        android:paddingTop="4dp"
+        android:paddingBottom="2dp">
+
+        <LinearLayout
+            android:id="@+id/quickBar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
+
+    <!-- שורת הקלדה עם השלמה לכל מילה -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingTop="6dp">
+        android:paddingTop="4dp">
 
-        <AutoCompleteTextView
+        <MultiAutoCompleteTextView
             android:id="@+id/etMessage"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:hint="הקלד הודעה בעברית..."
+            android:hint="הקלד הודעה..."
             android:inputType="text|textCapSentences|textAutoCorrect|textAutoComplete"
+            android:imeOptions="actionSend"
             android:completionThreshold="1"
-            android:dropDownHeight="150dp"
-            android:textSize="15sp"
-            android:padding="10dp" />
+            android:dropDownHeight="140dp"
+            android:textSize="14sp"
+            android:padding="8dp" />
 
         <Button
             android:id="@+id/btnSend"
@@ -98,7 +176,7 @@
             android:layout_height="wrap_content"
             android:text="שלח"
             android:textSize="14sp"
-            android:layout_marginLeft="6dp" />
+            android:layout_marginLeft="4dp" />
     </LinearLayout>
 
 </LinearLayout>
