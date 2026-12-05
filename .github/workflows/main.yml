@@ -18,9 +18,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y espeak-ng-data git
           git clone --depth 1 https://github.com/espeak-ng/espeak-ng.git /tmp/espeak-ng
-          mkdir -p $GITHUB_WORKSPACE/app/src/main/cpp/espeak-ng
-          cp -r /tmp/espeak-ng/src/include /tmp/espeak-ng/src/libespeak-ng $GITHUB_WORKSPACE/app/src/main/cpp/espeak-ng/
-          cat << 'EOF' > $GITHUB_WORKSPACE/app/src/main/cpp/espeak-ng/config.h
+          mkdir -p $GITHUB_WORKSPACE/app/src/main/cpp/espeak-ng/include/espeak-ng
+          mkdir -p $GITHUB_WORKSPACE/app/src/main/cpp/espeak-ng/src
+          find /tmp/espeak-ng -name "*.h" -exec cp {} $GITHUB_WORKSPACE/app/src/main/cpp/espeak-ng/include/ \;
+          find /tmp/espeak-ng -name "*.h" -exec cp {} $GITHUB_WORKSPACE/app/src/main/cpp/espeak-ng/include/espeak-ng/ \;
+          cp -r /tmp/espeak-ng/src/libespeak-ng/* $GITHUB_WORKSPACE/app/src/main/cpp/espeak-ng/src/
+          cat << 'EOF' > $GITHUB_WORKSPACE/app/src/main/cpp/espeak-ng/include/config.h
           #define PACKAGE_VERSION "1.52"
           EOF
           mkdir -p $GITHUB_WORKSPACE/app/src/main/assets/espeak-ng-data
