@@ -50,11 +50,14 @@ public class EspeakNative {
     public void speak(String hebrewText, int streamType, Runnable onDone) {
         if (!isInitialized) return;
 
-        final short[] pcmData = synthesizeHebrew(hebrewText);
-        if (pcmData == null || pcmData.length == 0) {
+        final short[] rawPcm = synthesizeHebrew(hebrewText);
+        if (rawPcm == null || rawPcm.length == 0) {
             if (onDone != null) onDone.run();
             return;
         }
+
+        // חידוד עיצורים (Pre-emphasis) לבהירות גבוהה יותר דרך מיקרופון וקו טלפון
+        final short[] pcmData = enhanceConsonants(rawPcm);
 
         int minBuffer = AudioTrack.getMinBufferSize(
                 sampleRate,
@@ -84,6 +87,19 @@ public class EspeakNative {
         track.release();
 
         if (onDone != null) onDone.run();
+    }
+
+    private short[] enhanceConsonants(short[] input) {
+        short[] output = new short[input.length];
+        if (input.length == 0) return output;
+        output[0] = input[0];
+        for (int i = 1; i < input.length; i++) {
+            int val = (int) (input[i] - 0.35f * input[i - 1]);
+            if (val > 32767) val = 32767;
+            if (val < -32768) val = -32768;
+            output[i] = (short) val;
+        }
+        return output;
     }
 
     private void copyAssetFolder(AssetManager assetManager, String fromAssetPath, String toPath) {
