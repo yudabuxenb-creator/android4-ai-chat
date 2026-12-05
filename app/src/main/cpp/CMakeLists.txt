@@ -15,6 +15,7 @@ file(GLOB ESPEAK_SOURCES
 list(FILTER ESPEAK_SOURCES EXCLUDE REGEX ".*(mbrola|sPlayer|wavegen_pca|speech_pca).*")
 
 include_directories(
+    ${ESPEAK_DIR}
     ${ESPEAK_DIR}/src/include
     ${ESPEAK_DIR}/src/include/compat
     ${ESPEAK_DIR}/src/ucd-tools/src/include
