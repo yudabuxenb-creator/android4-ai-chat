@@ -7,8 +7,9 @@
 
     <application
         android:allowBackup="true"
-        android:label="צ'אט שיחה אופליין"
-        android:theme="@android:style/Theme.Holo.Light">
+        android:icon="@drawable/ic_gemini_star"
+        android:label="Gemini"
+        android:theme="@android:style/Theme.Holo.Light.NoActionBar">
 
         <activity
             android:name=".MainActivity"
