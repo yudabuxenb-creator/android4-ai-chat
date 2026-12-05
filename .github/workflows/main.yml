@@ -29,7 +29,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y autoconf automake libtool pkg-config
           rm -rf app/src/main/cpp/espeak-ng
-          git clone --depth 1 https://github.com/espeak-ng/espeak-ng.git app/src/main/cpp/espeak-ng
+          git clone --depth 1 --branch 1.51 https://github.com/espeak-ng/espeak-ng.git app/src/main/cpp/espeak-ng
           cd app/src/main/cpp/espeak-ng
           ./autogen.sh
           ./configure --prefix=/usr
