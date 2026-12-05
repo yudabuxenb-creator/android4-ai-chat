@@ -3,8 +3,10 @@
 #include <vector>
 #include <cstring>
 #include <espeak-ng/speak_lib.h>
+#include "whisper/whisper.h"
 
 static std::vector<short> audioBuffer;
+static struct whisper_context *wCtx = nullptr;
 
 static int synthCallback(short *wav, int numsamples, espeak_EVENT *events) {
     if (wav != nullptr && numsamples > 0) {
@@ -13,6 +15,7 @@ static int synthCallback(short *wav, int numsamples, espeak_EVENT *events) {
     return 0;
 }
 
+// --- eSpeak NG (הקראת עברית) ---
 extern "C" JNIEXPORT jint JNICALL
 Java_com_example_offlinecallchat_EspeakNative_init(JNIEnv *env, jobject thiz, jstring dataPath) {
     const char *path = env->GetStringUTFChars(dataPath, nullptr);
@@ -22,10 +25,11 @@ Java_com_example_offlinecallchat_EspeakNative_init(JNIEnv *env, jobject thiz, js
     if (sampleRate > 0) {
         espeak_SetSynthCallback(synthCallback);
         espeak_SetVoiceByName("he");
-        espeak_SetParameter(espeakRATE, 130, 0);
-        espeak_SetParameter(espeakPITCH, 46, 0);
-        espeak_SetParameter(espeakRANGE, 60, 0);
-        espeak_SetParameter(espeakWORDGAP, 3, 0);
+        espeak_SetParameter(espeakRATE, 132, 0);
+        espeak_SetParameter(espeakPITCH, 50, 0);
+        espeak_SetParameter(espeakRANGE, 50, 0);
+        espeak_SetParameter(espeakWORDGAP, 4, 0);
+        espeak_SetParameter(espeakCAPITALS, 0, 0);
     }
     return sampleRate;
 }
@@ -42,7 +46,6 @@ Java_com_example_offlinecallchat_EspeakNative_synthesizeHebrew(JNIEnv *env, jobj
     std::string cleanText(utfText);
     env->ReleaseStringUTFChars(text, utfText);
 
-    // העברת 0 בגודל מונעת קריאת תווים עודפים בזיכרון כמספרים
     espeak_Synth(cleanText.c_str(), 0, 0, POS_CHARACTER, 0, espeakCHARS_UTF8, nullptr, nullptr);
     espeak_Synchronize();
 
@@ -51,4 +54,58 @@ Java_com_example_offlinecallchat_EspeakNative_synthesizeHebrew(JNIEnv *env, jobj
         env->SetShortArrayRegion(result, 0, audioBuffer.size(), audioBuffer.data());
     }
     return result;
+}
+
+// --- whisper.cpp (תמלול עברי אופליין) ---
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_example_offlinecallchat_OfflineHebrewSttEngine_initWhisperNative(JNIEnv *env, jobject thiz, jstring modelPath) {
+    const char *path = env->GetStringUTFChars(modelPath, nullptr);
+    if (wCtx != nullptr) {
+        whisper_free(wCtx);
+        wCtx = nullptr;
+    }
+    struct whisper_context_params cparams = whisper_context_default_params();
+    wCtx = whisper_init_from_file_with_params(path, cparams);
+    env->ReleaseStringUTFChars(modelPath, path);
+    return (wCtx != nullptr) ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_example_offlinecallchat_OfflineHebrewSttEngine_transcribePcmNative(JNIEnv *env, jobject thiz, jshortArray pcmData) {
+    if (wCtx == nullptr) return env->NewStringUTF("");
+
+    jsize len = env->GetArrayLength(pcmData);
+    if (len <= 0) return env->NewStringUTF("");
+
+    jshort *samples = env->GetShortArrayElements(pcmData, nullptr);
+    std::vector<float> pcmf32(len);
+    for (int i = 0; i < len; i++) {
+        pcmf32[i] = (float) samples[i] / 32768.0f;
+    }
+    env->ReleaseShortArrayElements(pcmData, samples, JNI_ABORT);
+
+    struct whisper_full_params wparams = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
+    wparams.print_progress = false;
+    wparams.print_special = false;
+    wparams.print_realtime = false;
+    wparams.print_timestamps = false;
+    wparams.translate = false;
+    wparams.language = "he";
+    wparams.n_threads = 2;
+    wparams.no_context = true;
+    wparams.single_segment = true;
+
+    if (whisper_full(wCtx, wparams, pcmf32.data(), pcmf32.size()) != 0) {
+        return env->NewStringUTF("");
+    }
+
+    std::string fullText;
+    int n_segments = whisper_full_n_segments(wCtx);
+    for (int i = 0; i < n_segments; i++) {
+        const char *seg = whisper_full_get_segment_text(wCtx, i);
+        if (seg != nullptr) {
+            fullText += seg;
+        }
+    }
+    return env->NewStringUTF(fullText.c_str());
 }
