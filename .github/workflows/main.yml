@@ -26,17 +26,15 @@ jobs:
       - name: Setup Gradle & Cache
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Setup Android SDK & NDK
+      - name: Accept Android SDK Licenses
         uses: android-actions/setup-android@v3
         with:
-          api-level: 33
-          build-tools: 33.0.2
-          ndk: 25.2.9519653
-          packages: |
-            platforms;android-33
-            build-tools;33.0.2
-            cmake;3.22.1
-            ndk;25.2.9519653
+          accept-android-sdk-licenses: true
+
+      - name: Install Android SDK & NDK packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-33" "build-tools;33.0.2" "cmake;3.22.1" "ndk;25.2.9519653"
 
       - name: Build espeak-ng data and copy to assets
         run: |
