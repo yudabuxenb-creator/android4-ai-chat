@@ -12,7 +12,7 @@ file(GLOB ESPEAK_SOURCES
     "${ESPEAK_DIR}/src/libespeak-ng/*.c"
     "${ESPEAK_DIR}/src/ucd-tools/src/*.c"
 )
-list(FILTER ESPEAK_SOURCES EXCLUDE REGEX ".*(mbrola|sPlayer|wavegen_pca|speech_pca).*")
+list(FILTER ESPEAK_SOURCES EXCLUDE REGEX ".*(sPlayer|wavegen_pca|speech_pca).*")
 
 include_directories(
     ${ESPEAK_DIR}
