@@ -1,8 +1,8 @@
-name: Build Android 4 APK
+name: Build Offline Hebrew Gemini APK
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
@@ -11,40 +11,49 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
-
-      - name: Prepare espeak-ng source and data
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y espeak-ng-data git
-          git clone --depth 1 https://github.com/espeak-ng/espeak-ng.git /tmp/espeak-ng
-          mkdir -p $GITHUB_WORKSPACE/app/src/main/cpp/espeak-ng
-          cp -r /tmp/espeak-ng/src/include $GITHUB_WORKSPACE/app/src/main/cpp/espeak-ng/
-          cp -r /tmp/espeak-ng/src/libespeak-ng $GITHUB_WORKSPACE/app/src/main/cpp/espeak-ng/
-          cp -r /tmp/espeak-ng/src/ucd-tools $GITHUB_WORKSPACE/app/src/main/cpp/espeak-ng/
-          cat << 'EOF' > $GITHUB_WORKSPACE/app/src/main/cpp/espeak-ng/config.h
-          #define PACKAGE_VERSION "1.52"
-          EOF
-          mkdir -p $GITHUB_WORKSPACE/app/src/main/assets/espeak-ng-data
-          DATA_SRC=$(find /usr -name "phontab" -printf "%h\n" | head -n 1)
-          cp -r "$DATA_SRC"/* $GITHUB_WORKSPACE/app/src/main/assets/espeak-ng-data/
+        uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Setup Android SDK & NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK and CMake
+        run: |
+          sdkmanager "ndk;25.2.9519653" "cmake;3.22.1"
+
+      - name: Download and Build eSpeak-NG Data
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake libtool pkg-config
+          rm -rf app/src/main/cpp/espeak-ng
+          git clone --depth 1 https://github.com/espeak-ng/espeak-ng.git app/src/main/cpp/espeak-ng
+          cd app/src/main/cpp/espeak-ng
+          ./autogen.sh
+          ./configure --prefix=/usr
+          make -j$(nproc)
+          mkdir -p ../../../assets
+          cp -r espeak-ng-data ../../../assets/
+
+      - name: Download whisper.cpp Source
+        run: |
+          rm -rf app/src/main/cpp/whisper
+          git clone --depth 1 --branch v1.5.4 https://github.com/ggerganov/whisper.cpp.git app/src/main/cpp/whisper
+
       - name: Setup Gradle 8.2
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.2'
 
       - name: Build Debug APK
-        run: gradle assembleDebug
+        run: gradle assembleDebug --stacktrace
 
-      - name: Upload APK
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug-apk
+          name: Gemini-Offline-Hebrew-APK
           path: app/build/outputs/apk/debug/app-debug.apk
