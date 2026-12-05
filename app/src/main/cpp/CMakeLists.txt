@@ -2,8 +2,8 @@ cmake_minimum_required(VERSION 3.18.1)
 project("espeakbridge")
 
 file(GLOB ESPEAK_SOURCES
-    "espeak-ng/src/libespeak-ng/*.c"
-    "espeak-ng/src/ucd-tools/src/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/espeak-ng/src/libespeak-ng/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/espeak-ng/src/ucd-tools/src/*.c"
 )
 list(FILTER ESPEAK_SOURCES EXCLUDE REGEX ".*(sPlayer|wavegen_sonic|klatt).*\\.c$")
 
