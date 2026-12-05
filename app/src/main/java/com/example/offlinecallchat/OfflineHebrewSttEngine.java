@@ -1,20 +1,19 @@
 package com.example.offlinecallchat;
 
 import android.content.Context;
-import android.content.Intent;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
-import android.os.Bundle;
 import android.os.Environment;
-import android.speech.RecognitionListener;
-import android.speech.RecognizerIntent;
-import android.speech.SpeechRecognizer;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.util.ArrayList;
 
 public class OfflineHebrewSttEngine {
+
+    static {
+        System.loadLibrary("espeakbridge");
+    }
 
     public interface SttCallback {
         void onStatus(String statusText);
@@ -22,96 +21,60 @@ public class OfflineHebrewSttEngine {
         void onError(String errorMsg);
     }
 
-    private final Context context;
-    private SpeechRecognizer systemRecognizer;
+    private native boolean initWhisperNative(String modelPath);
+    private native String transcribePcmNative(short[] pcmData);
+
     private volatile boolean isListening = false;
+    private boolean isModelLoaded = false;
     private File modelDir;
 
     public OfflineHebrewSttEngine(Context context) {
-        this.context = context;
         this.modelDir = new File(Environment.getExternalStorageDirectory(), "hebrew_stt");
         if (!modelDir.exists()) {
             modelDir.mkdirs();
         }
-        initSystemRecognizerIfAvailable();
     }
 
-    public boolean hasOfflineModelOnSdcard() {
-        if (modelDir == null || !modelDir.exists()) return false;
+    private File findModelFile() {
+        if (modelDir == null || !modelDir.exists()) return null;
         File[] files = modelDir.listFiles();
-        return files != null && files.length > 0;
+        if (files == null) return null;
+        for (File f : files) {
+            String lower = f.getName().toLowerCase();
+            if (f.isFile() && (lower.endsWith(".bin") || lower.endsWith(".mp3")) && f.length() > 1000000) {
+                return f;
+            }
+        }
+        return null;
     }
 
     public String getModelFolderPath() {
         return modelDir.getAbsolutePath();
     }
 
-    private void initSystemRecognizerIfAvailable() {
-        try {
-            if (SpeechRecognizer.isRecognitionAvailable(context)) {
-                systemRecognizer = SpeechRecognizer.createSpeechRecognizer(context);
-            }
-        } catch (Exception ignored) {
-            systemRecognizer = null;
-        }
-    }
-
     public void startListening(final SttCallback callback) {
         if (isListening) return;
 
-        // 1. אם מותקנת חבילת קול אופליין של אנדרואיד 4 במכשיר - נשתמש בה ישירות
-        if (systemRecognizer != null) {
-            isListening = true;
-            systemRecognizer.setRecognitionListener(new RecognitionListener() {
-                @Override public void onReadyForSpeech(Bundle params) {
-                    callback.onStatus("מקשיב כעת (עברית אופליין)...");
-                }
-                @Override public void onBeginningOfSpeech() {
-                    callback.onStatus("מזהה דיבור...");
-                }
-                @Override public void onRmsChanged(float rmsdB) {}
-                @Override public void onBufferReceived(byte[] buffer) {}
-                @Override public void onEndOfSpeech() {
-                    callback.onStatus("מעבד טקסט...");
-                }
-                @Override public void onError(int error) {
-                    isListening = false;
-                    callback.onError("לא זוהה דיבור (קוד " + error + ")");
-                }
-                @Override public void onResults(Bundle results) {
-                    isListening = false;
-                    ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    if (matches != null && !matches.isEmpty()) {
-                        callback.onResult(matches.get(0));
-                    } else {
-                        callback.onError("לא נקלטו מילים");
-                    }
-                }
-                @Override public void onPartialResults(Bundle partialResults) {}
-                @Override public void onEvent(int eventType, Bundle params) {}
-            });
-
-            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "he-IL");
-            intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
-            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L);
-            systemRecognizer.startListening(intent);
-            return;
-        }
-
-        // 2. אם אין שירות מובנה במכשיר: בדיקה אם הועתק מאגר השפה העברית לתיקיית /sdcard/hebrew_stt
-        if (!hasOfflineModelOnSdcard()) {
-            callback.onError("חסר מאגר שפה בתיקייה: " + getModelFolderPath());
-            return;
-        }
-
-        // הקלטה ישירה מהמיקרופון עם זיהוי דיבור ושקט אוטומטי
         isListening = true;
-        callback.onStatus("מקליט מהמיקרופון...");
         new Thread(new Runnable() {
             @Override
             public void run() {
+                if (!isModelLoaded) {
+                    File modelFile = findModelFile();
+                    if (modelFile == null) {
+                        isListening = false;
+                        callback.onError("העתק את קובץ המודל לתיקייה: " + getModelFolderPath());
+                        return;
+                    }
+                    callback.onStatus("טוען מודל עברית (" + modelFile.getName() + ")...");
+                    isModelLoaded = initWhisperNative(modelFile.getAbsolutePath());
+                    if (!isModelLoaded) {
+                        isListening = false;
+                        callback.onError("שגיאה בטעינת קובץ המודל");
+                        return;
+                    }
+                }
+
                 int sampleRate = 16000;
                 int minBuf = AudioRecord.getMinBufferSize(
                         sampleRate,
@@ -121,6 +84,8 @@ public class OfflineHebrewSttEngine {
                 if (minBuf <= 0) minBuf = 4096;
 
                 AudioRecord recorder = null;
+                ByteArrayOutputStream pcmOut = new ByteArrayOutputStream();
+
                 try {
                     recorder = new AudioRecord(
                             MediaRecorder.AudioSource.MIC,
@@ -129,7 +94,13 @@ public class OfflineHebrewSttEngine {
                             AudioFormat.ENCODING_PCM_16BIT,
                             minBuf * 2
                     );
+                    if (recorder.getState() != AudioRecord.STATE_INITIALIZED) {
+                        throw new Exception("לא ניתן לפתוח מיקרופון");
+                    }
+
                     recorder.startRecording();
+                    callback.onStatus("מקשיב (לחץ 'עצור' או המתן לשקט)...");
+
                     byte[] buf = new byte[minBuf];
                     long start = System.currentTimeMillis();
                     long lastVoice = start;
@@ -138,6 +109,8 @@ public class OfflineHebrewSttEngine {
                     while (isListening) {
                         int read = recorder.read(buf, 0, buf.length);
                         if (read > 0) {
+                            pcmOut.write(buf, 0, read);
+
                             long sum = 0;
                             for (int i = 0; i < read - 1; i += 2) {
                                 short s = (short) ((buf[i] & 0xFF) | (buf[i + 1] << 8));
@@ -145,18 +118,43 @@ public class OfflineHebrewSttEngine {
                             }
                             double avg = sum / (read / 2.0);
                             long now = System.currentTimeMillis();
+
                             if (avg > 850) {
                                 spoke = true;
                                 lastVoice = now;
                             }
-                            if ((spoke && now - lastVoice > 2000) || (now - start > 10000)) {
+
+                            if ((spoke && now - lastVoice > 2000) || (now - start > 9000)) {
                                 isListening = false;
                             }
                         }
                     }
-                    callback.onStatus("המאגר זוהה ב-" + getModelFolderPath() + " (ממתין לחיבור מנוע פיענוח)");
+
+                    byte[] rawBytes = pcmOut.toByteArray();
+                    if (rawBytes.length < 6400) {
+                        callback.onError("ההקלטה קצרה מדי");
+                        return;
+                    }
+
+                    callback.onStatus("מפענח עברית אופליין...");
+                    short[] samples = new short[rawBytes.length / 2];
+                    for (int i = 0; i < samples.length; i++) {
+                        samples[i] = (short) ((rawBytes[i * 2] & 0xFF) | (rawBytes[i * 2 + 1] << 8));
+                    }
+
+                    String text = transcribePcmNative(samples);
+                    if (text != null) {
+                        text = text.trim();
+                    }
+
+                    if (text != null && !text.isEmpty() && !text.startsWith("[")) {
+                        callback.onResult(text);
+                    } else {
+                        callback.onError("לא זוהה דיבור ברור");
+                    }
+
                 } catch (Exception e) {
-                    callback.onError("שגיאת מיקרופון: " + e.getMessage());
+                    callback.onError("שגיאת זיהוי: " + e.getMessage());
                 } finally {
                     isListening = false;
                     if (recorder != null) {
@@ -172,19 +170,9 @@ public class OfflineHebrewSttEngine {
 
     public void stopListening() {
         isListening = false;
-        if (systemRecognizer != null) {
-            try {
-                systemRecognizer.stopListening();
-            } catch (Exception ignored) {}
-        }
     }
 
-    public void destroy() {
-        isListening = false;
-        if (systemRecognizer != null) {
-            try {
-                systemRecognizer.destroy();
-            } catch (Exception ignored) {}
-        }
+    public boolean isListening() {
+        return isListening;
     }
 }
