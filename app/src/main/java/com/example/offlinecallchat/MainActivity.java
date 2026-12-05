@@ -26,9 +26,10 @@ import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 
-public class MainActivity extends Activity implements TextToSpeech.OnInitListener {
+public class MainActivity extends Activity {
 
     private TextToSpeech tts;
     private SpeechRecognizer speechRecognizer;
@@ -48,6 +49,9 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private boolean isTtsReady = false;
     private boolean isSpeakerOn = false;
 
+    private List<TextToSpeech.EngineInfo> installedEngines = new ArrayList<TextToSpeech.EngineInfo>();
+    private int currentEngineIndex = 0;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -66,8 +70,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
         audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
 
-        // חיבור ישיר למנוע eSpeak כדי לעקוף את ההגדרות האפורות באנדרואיד 4
-        tts = new TextToSpeech(this, this, "com.googlecode.eyesfree.espeak");
+        scanAndInitTtsEngines();
         setupSpeechRecognizer();
 
         btnSpeaker.setOnClickListener(new View.OnClickListener() {
@@ -89,87 +92,152 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         });
     }
 
-    @Override
-    public void onInit(int status) {
-        if (status == TextToSpeech.SUCCESS) {
-            int result = tts.setLanguage(new Locale("he"));
-            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                result = tts.setLanguage(new Locale("he", "IL"));
+    private void scanAndInitTtsEngines() {
+        tvStatus.setText("סורק מנועי דיבור במכשיר...");
+        // אתחול ראשוני רק כדי לשלוף את רשימת המנועים המותקנים
+        tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
+            @Override
+            public void onInit(int status) {
+                installedEngines = tts.getEngines();
+                StringBuilder report = new StringBuilder("מנועי דיבור שנמצאו במכשיר:\n");
+                if (installedEngines == null || installedEngines.isEmpty()) {
+                    report.append("• לא נמצאו מנועים מותקנים במערכת.");
+                    addChatBubble(report.toString(), false);
+                    tvStatus.setText("אין מנוע דיבור במכשיר");
+                    return;
+                }
+
+                for (int i = 0; i < installedEngines.size(); i++) {
+                    TextToSpeech.EngineInfo info = installedEngines.get(i);
+                    report.append((i + 1)).append(". ").append(info.label)
+                          .append(" (").append(info.name).append(")\n");
+                }
+                addChatBubble(report.toString().trim(), false);
+
+                // סגירת המופע הזמני והתחלת בדיקה אוטומטית של כל מנוע
+                tts.shutdown();
+                currentEngineIndex = 0;
+                tryNextEngine();
             }
+        });
+    }
 
-            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                tvStatus.setText("שגיאה: שפה עברית לא נטענה");
-            } else {
-                isTtsReady = true;
-                tvStatus.setText("מחובר ומוכן (עברית)");
-            }
-
-            tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                @Override
-                public void onStart(String utteranceId) {
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            tvStatus.setText("מקריא לקו...");
-                            startThinkingAnimation("מקריא הודעה...");
-                        }
-                    });
-                }
-
-                @Override
-                public void onDone(String utteranceId) {
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            tvStatus.setText("ממתין לתשובה מהקו...");
-                            startThinkingAnimation("Gemini חושב ומקשיב לתשובה...");
-                            startListeningToCall();
-                        }
-                    });
-                }
-
-                @Override
-                public void onError(String utteranceId) {
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            stopThinkingAnimation();
-                            tvStatus.setText("שגיאה בהקראה");
-                        }
-                    });
-                }
-            });
-        } else {
+    private void tryNextEngine() {
+        if (currentEngineIndex >= installedEngines.size()) {
+            tvStatus.setText("כל המנועים נבדקו (נסה ברירת מחדל)");
+            // ניסיון אחרון עם מנוע ברירת המחדל ללא סינון שפה
             tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
                 @Override
-                public void onInit(int s) {
-                    if (s == TextToSpeech.SUCCESS) {
-                        tts.setLanguage(new Locale("he", "IL"));
+                public void onInit(int status) {
+                    if (status == TextToSpeech.SUCCESS) {
                         isTtsReady = true;
-                        tvStatus.setText("מוכן (מנוע מערכת)");
+                        attachTtsListener();
+                        tvStatus.setText("פעיל: מנוע ברירת מחדל");
+                        addChatBubble("חובר למנוע ברירת המחדל של המכשיר. נסה לשלוח הודעה לבדיקה.", false);
                     } else {
-                        tvStatus.setText("לא נמצא מנוע דיבור במכשיר");
+                        tvStatus.setText("שגיאה: אף מנוע לא הצליח להיטען");
                     }
                 }
             });
+            return;
         }
+
+        final TextToSpeech.EngineInfo engine = installedEngines.get(currentEngineIndex);
+        tvStatus.setText("בודק: " + engine.label + "...");
+
+        tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
+            @Override
+            public void onInit(int status) {
+                if (status == TextToSpeech.SUCCESS) {
+                    int resHe = tts.setLanguage(new Locale("he"));
+                    if (resHe == TextToSpeech.LANG_MISSING_DATA || resHe == TextToSpeech.LANG_NOT_SUPPORTED) {
+                        resHe = tts.setLanguage(new Locale("he", "IL"));
+                    }
+
+                    if (resHe != TextToSpeech.LANG_MISSING_DATA && resHe != TextToSpeech.LANG_NOT_SUPPORTED) {
+                        // נמצא מנוע שתומך בעברית!
+                        isTtsReady = true;
+                        attachTtsListener();
+                        tvStatus.setText("מחובר בעברית: " + engine.label);
+                        addChatBubble("הצלחה! מחובר למנוע: " + engine.label + " (תומך בעברית).", false);
+                        return;
+                    } else {
+                        // המנוע עובד אבל בלי עברית - נשמור כאופציה אם אין עברית במכשיר
+                        addChatBubble("מנוע " + engine.label + " פעיל, אך ללא חבילת שפה עברית.", false);
+                    }
+                } else {
+                    addChatBubble("מנוע " + engine.label + " נכשל באתחול.", false);
+                }
+
+                // מעבר לבדיקת המנוע הבא ברשימה
+                tts.shutdown();
+                currentEngineIndex++;
+                tryNextEngine();
+            }
+        }, engine.name);
+    }
+
+    private void attachTtsListener() {
+        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+            @Override
+            public void onStart(String utteranceId) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        tvStatus.setText("מקריא לקו...");
+                        startThinkingAnimation("מקריא הודעה...");
+                    }
+                });
+            }
+
+            @Override
+            public void onDone(String utteranceId) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        tvStatus.setText("ממתין לתשובה מהקו...");
+                        startThinkingAnimation("Gemini חושב ומקשיב לתשובה...");
+                        startListeningToCall();
+                    }
+                });
+            }
+
+            @Override
+            public void onError(String utteranceId) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        stopThinkingAnimation();
+                        tvStatus.setText("שגיאה בהקראה");
+                    }
+                });
+            }
+        });
     }
 
     private void sendMessageToCall(String message) {
         if (!isTtsReady) {
-            Toast.makeText(this, "מנוע הדיבור עדיין מאתחל", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "מנוע הדיבור עדיין נבדק", Toast.LENGTH_SHORT).show();
             return;
         }
 
+        // העלאת עוצמת השמע בכל הערוצים הרלוונטיים
         int maxMedia = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
         audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, maxMedia, 0);
+
+        int maxVoice = audioManager.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL);
+        audioManager.setStreamVolume(AudioManager.STREAM_VOICE_CALL, maxVoice, 0);
+
+        int maxSystem = audioManager.getStreamMaxVolume(AudioManager.STREAM_SYSTEM);
+        audioManager.setStreamVolume(AudioManager.STREAM_SYSTEM, maxSystem, 0);
 
         addChatBubble(message, true);
         startThinkingAnimation("שולח הודעה...");
 
         HashMap<String, String> params = new HashMap<String, String>();
         params.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "MSG_ID");
-        params.put(TextToSpeech.Engine.KEY_PARAM_STREAM, String.valueOf(AudioManager.STREAM_MUSIC));
+        // ניתוב לערוץ השיחה הראשי כדי שיישמע גם בזמן שיחת טלפון
+        params.put(TextToSpeech.Engine.KEY_PARAM_STREAM, String.valueOf(AudioManager.STREAM_VOICE_CALL));
 
         tts.speak(message, TextToSpeech.QUEUE_FLUSH, params);
     }
