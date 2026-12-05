@@ -1,0 +1,31 @@
+cmake_minimum_required(VERSION 3.18.1)
+project("espeakbridge")
+
+file(GLOB ESPEAK_SOURCES
+    "espeak-ng/src/libespeak-ng/*.c"
+)
+# הסרת קבצים שדורשים תלויות חיצוניות כמו pcaudiolib או sonic שאינן נדרשות לסינתזה בזיכרון
+list(FILTER ESPEAK_SOURCES EXCLUDE REGEX ".*(sPlayer|wavegen_sonic|klatt).*\\.c$")
+
+add_library(espeakbridge SHARED
+    native-lib.cpp
+    ${ESPEAK_SOURCES}
+)
+
+target_include_directories(espeakbridge PRIVATE
+    espeak-ng/src/include
+    espeak-ng/src/include/compat
+    espeak-ng/src/libespeak-ng
+)
+
+target_compile_definitions(espeakbridge PRIVATE
+    PACKAGE_VERSION="1.51"
+    PATH_ESPEAK_DATA="/data/data/com.example.offlinecallchat/files/espeak-ng-data"
+    USE_ASYNC=0
+    USE_MBROLA=0
+    USE_LIBSONIC=0
+    USE_LIBPCAUDIO=0
+)
+
+find_library(log-lib log)
+target_link_libraries(espeakbridge ${log-lib})
