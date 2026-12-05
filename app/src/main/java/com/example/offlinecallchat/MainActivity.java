@@ -9,8 +9,6 @@ import android.os.Bundle;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
-import android.speech.tts.TextToSpeech;
-import android.speech.tts.UtteranceProgressListener;
 import android.telephony.TelephonyManager;
 import android.view.Gravity;
 import android.view.View;
@@ -26,12 +24,10 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Locale;
 
 public class MainActivity extends Activity {
 
-    private TextToSpeech tts;
+    private EspeakNative espeakEngine;
     private SpeechRecognizer speechRecognizer;
     private AudioManager audioManager;
 
@@ -46,7 +42,7 @@ public class MainActivity extends Activity {
     private ImageView ivThinkingStar;
     private TextView tvThinkingText;
 
-    private boolean isTtsReady = false;
+    private boolean isEngineReady = false;
     private boolean isSpeakerOn = false;
 
     @Override
@@ -67,7 +63,7 @@ public class MainActivity extends Activity {
 
         audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
 
-        initGoogleTtsWithPhoneticHebrew();
+        initEmbeddedEspeak();
         setupSpeechRecognizer();
 
         btnSpeaker.setOnClickListener(new View.OnClickListener() {
@@ -89,168 +85,68 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void initGoogleTtsWithPhoneticHebrew() {
-        tvStatus.setText("מתחבר למנוע הקול של גוגל...");
-        tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
+    private void initEmbeddedEspeak() {
+        tvStatus.setText("טוען מנוע דיבור עברי פנימי...");
+        new Thread(new Runnable() {
             @Override
-            public void onInit(int status) {
-                if (status == TextToSpeech.SUCCESS) {
-                    tts.setLanguage(Locale.US);
-                    tts.setSpeechRate(0.92f);
-                    isTtsReady = true;
-                    attachTtsListener();
-                    tvStatus.setText("מוכן (הקראה פונטית פעילה)");
-                    addChatBubble("מחובר למנוע הקול של גוגל. כתוב בעברית ולחץ שלח לבדיקה.", false);
-                } else {
-                    tvStatus.setText("שגיאה בהפעלת מנוע הקול");
-                    addChatBubble("לא ניתן להפעיל את מנוע הקול של גוגל.", false);
-                }
+            public void run() {
+                espeakEngine = new EspeakNative();
+                final boolean ok = espeakEngine.setup(MainActivity.this);
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        isEngineReady = ok;
+                        if (ok) {
+                            tvStatus.setText("מוכן (eSpeak NG עברי מובנה)");
+                            addChatBubble("מנוע הדיבור העברי המובנה מוכן! כתוב בעברית ולחץ שלח.", false);
+                        } else {
+                            tvStatus.setText("שגיאה בטעינת מנוע הדיבור");
+                        }
+                    }
+                });
             }
-        }, "com.google.android.tts");
+        }).start();
     }
 
-    private void attachTtsListener() {
-        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-            @Override
-            public void onStart(String utteranceId) {
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        tvStatus.setText("מקריא...");
-                        startThinkingAnimation("מקריא הודעה...");
-                    }
-                });
-            }
-
-            @Override
-            public void onDone(String utteranceId) {
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        tvStatus.setText("ממתין לתשובה מהקו...");
-                        startThinkingAnimation("Gemini חושב ומקשיב לתשובה...");
-                        startListeningToCall();
-                    }
-                });
-            }
-
-            @Override
-            public void onError(String utteranceId) {
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        stopThinkingAnimation();
-                        tvStatus.setText("שגיאה בהקראה");
-                    }
-                });
-            }
-        });
-    }
-
-    private void sendMessageToCall(String hebrewMessage) {
-        if (!isTtsReady) {
-            Toast.makeText(this, "מנוע הדיבור עדיין מאתחל", Toast.LENGTH_SHORT).show();
+    private void sendMessageToCall(final String hebrewMessage) {
+        if (!isEngineReady) {
+            Toast.makeText(this, "מנוע הדיבור עדיין נטען...", Toast.LENGTH_SHORT).show();
             return;
         }
 
-        // מציג בצ'אט את הטקסט העברי המקורי
         addChatBubble(hebrewMessage, true);
-        startThinkingAnimation("מקריא הודעה...");
-
-        // ממיר לצלילים פונטיים באנגלית מאחורי הקלעים עבור מנוע גוגל
-        String spokenText = convertHebrewToPhoneticEnglish(hebrewMessage);
+        startThinkingAnimation("מקריא בעברית...");
+        tvStatus.setText("מקריא...");
 
         TelephonyManager tm = (TelephonyManager) getSystemService(Context.TELEPHONY_SERVICE);
-        boolean isInCall = (tm != null && tm.getCallState() == TelephonyManager.CALL_STATE_OFFHOOK);
-        int targetStream = isInCall ? AudioManager.STREAM_VOICE_CALL : AudioManager.STREAM_MUSIC;
+        final boolean isInCall = (tm != null && tm.getCallState() == TelephonyManager.CALL_STATE_OFFHOOK);
+        final int targetStream = isInCall ? AudioManager.STREAM_VOICE_CALL : AudioManager.STREAM_MUSIC;
+
+        if (isInCall) {
+            audioManager.setSpeakerphoneOn(true);
+        }
 
         int maxVol = audioManager.getStreamMaxVolume(targetStream);
         audioManager.setStreamVolume(targetStream, maxVol, 0);
 
-        HashMap<String, String> params = new HashMap<String, String>();
-        params.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "MSG_ID");
-        params.put(TextToSpeech.Engine.KEY_PARAM_STREAM, String.valueOf(targetStream));
-
-        tts.speak(spokenText, TextToSpeech.QUEUE_FLUSH, params);
-    }
-
-    // המרת מילים ואותיות בעברית להגייה פונטית טבעית באנגלית
-    private String convertHebrewToPhoneticEnglish(String input) {
-        String text = input;
-
-        // מילון מילים נפוצות להגייה מדויקת במיוחד
-        text = text.replace("שלום", "shalom");
-        text = text.replace("היי", "hi");
-        text = text.replace("כן", "ken");
-        text = text.replace("לא", "lo");
-        text = text.replace("תודה", "toda");
-        text = text.replace("בבקשה", "bevakasha");
-        text = text.replace("מה נשמע", "ma nishma");
-        text = text.replace("מה שלומך", "ma shlomcha");
-        text = text.replace("אני", "ani");
-        text = text.replace("אתה", "ata");
-        text = text.replace("יומן", "yoman");
-        text = text.replace("תבדוק", "tivdok");
-        text = text.replace("תשלח", "tishlach");
-        text = text.replace("מייל", "mail");
-        text = text.replace("הודעה", "hoda-a");
-        text = text.replace("היום", "hayom");
-        text = text.replace("מחר", "machar");
-        text = text.replace("שעה", "sha-a");
-        text = text.replace("דקה", "daka");
-        text = text.replace("רגע", "rega");
-        text = text.replace("טוב", "tov");
-        text = text.replace("בסדר", "beseder");
-        text = text.replace("סליחה", "slicha");
-        text = text.replace("למה", "lama");
-        text = text.replace("איך", "eich");
-        text = text.replace("מתי", "matai");
-        text = text.replace("איפה", "eifo");
-        text = text.replace("כמה", "kama");
-
-        // המרת אותיות בודדות לשאר המילים בעברית
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            boolean isEndOfWord = (i == text.length() - 1) || !isHebrewLetter(text.charAt(i + 1));
-            boolean isStartOfWord = (i == 0) || !isHebrewLetter(text.charAt(i - 1));
-
-            switch (c) {
-                case 'א': sb.append(isStartOfWord ? "a" : "a"); break;
-                case 'ב': sb.append(isStartOfWord ? "ba" : "v"); break;
-                case 'ג': sb.append("ga"); break;
-                case 'ד': sb.append("da"); break;
-                case 'ה': sb.append(isEndOfWord ? "a" : "ha"); break;
-                case 'ו': sb.append(isStartOfWord ? "ve" : "o"); break;
-                case 'ז': sb.append("za"); break;
-                case 'ח': sb.append("cha"); break;
-                case 'ט': sb.append("ta"); break;
-                case 'י': sb.append(isStartOfWord ? "ye" : "i"); break;
-                case 'כ': sb.append(isStartOfWord ? "ka" : "cha"); break;
-                case 'ך': sb.append("ch"); break;
-                case 'ל': sb.append("la"); break;
-                case 'מ': sb.append("ma"); break;
-                case 'ם': sb.append("m"); break;
-                case 'נ': sb.append("na"); break;
-                case 'ן': sb.append("n"); break;
-                case 'ס': sb.append("sa"); break;
-                case 'ע': sb.append("a"); break;
-                case 'פ': sb.append(isStartOfWord ? "pa" : "fa"); break;
-                case 'ף': sb.append("f"); break;
-                case 'צ': sb.append("tsa"); break;
-                case 'ץ': sb.append("ts"); break;
-                case 'ק': sb.append("ka"); break;
-                case 'ר': sb.append("ra"); break;
-                case 'ש': sb.append("sha"); break;
-                case 'ת': sb.append(isEndOfWord ? "t" : "ta"); break;
-                default: sb.append(c); break;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                espeakEngine.speak(hebrewMessage, targetStream, new Runnable() {
+                    @Override
+                    public void run() {
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                tvStatus.setText("ממתין לתשובה מהקו...");
+                                startThinkingAnimation("Gemini חושב ומקשיב לתשובה...");
+                                startListeningToCall();
+                            }
+                        });
+                    }
+                });
             }
-        }
-        return sb.toString();
-    }
-
-    private boolean isHebrewLetter(char c) {
-        return c >= '\u0590' && c <= '\u05FF';
+        }).start();
     }
 
     private void toggleSpeakerphone() {
@@ -385,10 +281,6 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (tts != null) {
-            tts.stop();
-            tts.shutdown();
-        }
         if (speechRecognizer != null) {
             speechRecognizer.destroy();
         }
