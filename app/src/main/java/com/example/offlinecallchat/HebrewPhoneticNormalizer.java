@@ -5,96 +5,42 @@ import java.util.Map;
 
 public class HebrewPhoneticNormalizer {
 
-    private static final Map<String, String> WORD_MAP = new LinkedHashMap<String, String>();
+    private static final Map<String, String> FULL_SPELLING_MAP = new LinkedHashMap<String, String>();
 
     static {
-        // ברכות ומילות קישור נפוצות
-        WORD_MAP.put("שלום", "שָׁלוֹם");
-        WORD_MAP.put("היי", "הַיי");
-        WORD_MAP.put("בוקר טוב", "בּוֹקֶר טוֹב");
-        WORD_MAP.put("ערב טוב", "עֶרֶב טוֹב");
-        WORD_MAP.put("תודה", "תּוֹדָה");
-        WORD_MAP.put("תודה רבה", "תּוֹדָה רַבָּה");
-        WORD_MAP.put("בבקשה", "בְּבַקָּשָׁה");
-        WORD_MAP.put("סליחה", "סְלִיחָה");
-        WORD_MAP.put("כן", "כֵּן");
-        WORD_MAP.put("לא", "לֹא");
-        WORD_MAP.put("בסדר", "בְּסֵדֶר");
-        WORD_MAP.put("גמור", "גָּמוּר");
-        WORD_MAP.put("מעולה", "מְעוּלֶּה");
-        WORD_MAP.put("אוקיי", "אוֹקֵיי");
-
-        // פעלים ופקודות למזכירה הקולית
-        WORD_MAP.put("אני", "אֲנִי");
-        WORD_MAP.put("רוצה", "רוֹצֶה");
-        WORD_MAP.put("צריך", "צָרִיךְ");
-        WORD_MAP.put("תבדוק", "תִּבְדּוֹק");
-        WORD_MAP.put("לבדוק", "לִבְדּוֹק");
-        WORD_MAP.put("תשלח", "תִּשְׁלַח");
-        WORD_MAP.put("לשלוח", "לִשְׁלוֹחַ");
-        WORD_MAP.put("תזכיר", "תַּזְכִּיר");
-        WORD_MAP.put("להזכיר", "לְהַזְכִּיר");
-        WORD_MAP.put("תקבע", "תִּקְבַּע");
-        WORD_MAP.put("לקבוע", "לִקְבּוֹעַ");
-        WORD_MAP.put("תבטל", "תְּבַטֵּל");
-        WORD_MAP.put("תעדכן", "תְּעַדְכֵּן");
-        WORD_MAP.put("תגיד", "תַּגִּיד");
-        WORD_MAP.put("תחזור", "תַּחֲזוֹר");
-        WORD_MAP.put("תמשיך", "תַּמְשִׁיךְ");
-        WORD_MAP.put("תעצור", "תַּעֲצוֹר");
-        WORD_MAP.put("חכה", "חַכֵּה");
-        WORD_MAP.put("רגע", "רֶגַע");
-        WORD_MAP.put("שומע", "שׁוֹמֵעַ");
-        WORD_MAP.put("אתה", "אַתָּה");
-
-        // שמות עצם, זמנים ומונחים טכנולוגיים
-        WORD_MAP.put("לוז", "לוּז");
-        WORD_MAP.put("לו\"ז", "לוּז");
-        WORD_MAP.put("יומן", "יוֹמָן");
-        WORD_MAP.put("ביומן", "בַּיּוֹמָן");
-        WORD_MAP.put("מייל", "מֵייל");
-        WORD_MAP.put("במייל", "בַּמֵּייל");
-        WORD_MAP.put("גימייל", "גִ'ימֵייל");
-        WORD_MAP.put("ג'ימייל", "גִ'ימֵייל");
-        WORD_MAP.put("וואטסאפ", "וָואטְסְאַפּ");
-        WORD_MAP.put("הודעה", "הוֹדָעָה");
-        WORD_MAP.put("פגישה", "פְּגִישָׁה");
-        WORD_MAP.put("תזכורת", "תִּזְכּוֹרֶת");
-        WORD_MAP.put("היום", "הַיּוֹם");
-        WORD_MAP.put("מחר", "מָחָר");
-        WORD_MAP.put("מחרתיים", "מָחֳרָתַיִם");
-        WORD_MAP.put("אתמול", "אֶתְמוֹל");
-        WORD_MAP.put("עכשיו", "עַכְשָׁיו");
-        WORD_MAP.put("השעה", "הַשָּׁעָה");
-        WORD_MAP.put("שעה", "שָׁעָה");
-        WORD_MAP.put("בוקר", "בּוֹקֶר");
-        WORD_MAP.put("צהריים", "צָהֳרַיִם");
-        WORD_MAP.put("ערב", "עֶרֶב");
-        WORD_MAP.put("לילה", "לַיְלָה");
-        WORD_MAP.put("מה", "מָה");
-        WORD_MAP.put("נשמע", "נִשְׁמָע");
-        WORD_MAP.put("קורה", "קוֹרֶה");
-        WORD_MAP.put("שלי", "שֶׁלִּי");
-        WORD_MAP.put("שלך", "שֶׁלְּךָ");
-        WORD_MAP.put("ירושלים", "יְרוּשָׁלַיִם");
-        WORD_MAP.put("מורשת", "מוֹרֶשֶׁת");
-        WORD_MAP.put("אברהם", "אַבְרָהָם");
-        WORD_MAP.put("יהודה", "יְהוּדָה");
+        // המרה לכתיב מלא תקני ללא ניקוד - מונע קריאת אותיות ומספרים ב-eSpeak
+        FULL_SPELLING_MAP.put("תבדוק", "תיבדוק");
+        FULL_SPELLING_MAP.put("תשלח", "תישלח");
+        FULL_SPELLING_MAP.put("תזכיר", "תאזכיר");
+        FULL_SPELLING_MAP.put("תקבע", "תיקבע");
+        FULL_SPELLING_MAP.put("תבטל", "תבטל");
+        FULL_SPELLING_MAP.put("תעדכן", "תעדכן");
+        FULL_SPELLING_MAP.put("תגיד", "תגיד");
+        FULL_SPELLING_MAP.put("תחזור", "תחזור");
+        FULL_SPELLING_MAP.put("תמשיך", "תמשיך");
+        FULL_SPELLING_MAP.put("תעצור", "תעצור");
+        FULL_SPELLING_MAP.put("יומן", "יומן");
+        FULL_SPELLING_MAP.put("לוז", "לוז");
+        FULL_SPELLING_MAP.put("מייל", "מייל");
+        FULL_SPELLING_MAP.put("גימייל", "גימייל");
+        FULL_SPELLING_MAP.put("וואטסאפ", "ווטסאפ");
     }
 
     public static String normalize(String input) {
         if (input == null) return "";
 
-        // 1. ניקוי תווים מיוחדים שגורמים ל-eSpeak לפלוט מספרים או שמות סימנים
+        // 1. הסרת כל סימני הניקוד (U+0591-U+05C7) וסימנים מיוחדים שגורמים לפליטת מספרים
         String cleaned = input
+                .replaceAll("[\\u0591-\\u05C7]", "")
                 .replace("\"", "")
                 .replace("״", "")
-                .replace("׳", "'")
-                .replaceAll("[\\(\\)\\[\\]\\{\\}<>\\*\\#\\@\\$%^&~`_=+|\\\\/]", " ")
+                .replace("׳", "")
+                .replace("'", "")
+                .replaceAll("[^\\u05D0-\\u05EAa-zA-Z0-9\\s.,?!]", " ")
                 .replaceAll("\\s+", " ")
                 .trim();
 
-        // 2. החלפת ביטויים ומילים שלמות לכתיב מנוקד מדויק
+        // 2. החלפת מילים בודדות לכתיב מלא פשוט
         String[] words = cleaned.split(" ");
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < words.length; i++) {
@@ -105,7 +51,7 @@ public class HebrewPhoneticNormalizer {
                 w = w.substring(0, w.length() - 1);
             }
 
-            String replacement = WORD_MAP.get(w);
+            String replacement = FULL_SPELLING_MAP.get(w);
             if (replacement != null) {
                 sb.append(replacement);
             } else {
