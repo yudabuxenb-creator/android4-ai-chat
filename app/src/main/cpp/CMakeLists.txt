@@ -1,11 +1,10 @@
 cmake_minimum_required(VERSION 3.18.1)
 project("espeakbridge")
 
-file(GLOB ESPEAK_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/espeak-ng/libespeak-ng/*.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/espeak-ng/ucd-tools/src/*.c"
+file(GLOB_RECURSE ESPEAK_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/espeak-ng/*.c"
 )
-list(FILTER ESPEAK_SOURCES EXCLUDE REGEX ".*(sPlayer|wavegen_sonic|klatt).*\\.c$")
+list(FILTER ESPEAK_SOURCES EXCLUDE REGEX ".*(sPlayer|wavegen_sonic|klatt|espeak-ng\\.c|speak-ng\\.c|test).*\\.c$")
 
 add_library(espeakbridge SHARED
     native-lib.cpp
