@@ -20,8 +20,12 @@ jobs:
           git clone --depth 1 https://github.com/espeak-ng/espeak-ng.git /tmp/espeak-ng
           mkdir -p $GITHUB_WORKSPACE/app/src/main/cpp/espeak-ng
           cp -r /tmp/espeak-ng/src/include /tmp/espeak-ng/src/libespeak-ng $GITHUB_WORKSPACE/app/src/main/cpp/espeak-ng/
+          cat << 'EOF' > $GITHUB_WORKSPACE/app/src/main/cpp/espeak-ng/config.h
+          #define PACKAGE_VERSION "1.52"
+          EOF
           mkdir -p $GITHUB_WORKSPACE/app/src/main/assets/espeak-ng-data
-          cp -r /usr/lib/x86_64-linux-gnu/espeak-ng-data/* $GITHUB_WORKSPACE/app/src/main/assets/espeak-ng-data/ || cp -r /usr/share/espeak-ng-data/* $GITHUB_WORKSPACE/app/src/main/assets/espeak-ng-data/
+          DATA_SRC=$(find /usr -name "phontab" -printf "%h\n" | head -n 1)
+          cp -r "$DATA_SRC"/* $GITHUB_WORKSPACE/app/src/main/assets/espeak-ng-data/
 
       - name: Set up JDK 17
         uses: actions/setup-java@v5
