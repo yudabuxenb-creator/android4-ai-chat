@@ -9,11 +9,13 @@
 
     <application
         android:allowBackup="true"
-        android:label="צ'אט שיחה אופליין"
+        android:icon="@drawable/ic_gemini_launcher"
+        android:label="Gemini"
         android:theme="@android:style/Theme.Holo.Light.NoActionBar">
 
         <activity
             android:name=".MainActivity"
+            android:label="Gemini"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
