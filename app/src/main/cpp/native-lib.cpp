@@ -31,6 +31,11 @@ Java_com_example_offlinecallchat_EspeakNative_init(JNIEnv *env, jobject thiz, js
     return sampleRate;
 }
 
+extern "C" JNIEXPORT void JNICALL
+Java_com_example_offlinecallchat_EspeakNative_setRate(JNIEnv *env, jobject thiz, jint rate) {
+    espeak_SetParameter(espeakRATE, rate, 0);
+}
+
 extern "C" JNIEXPORT jshortArray JNICALL
 Java_com_example_offlinecallchat_EspeakNative_synthesizeHebrew(JNIEnv *env, jobject thiz, jstring text) {
     audioBuffer.clear();
