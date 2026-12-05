@@ -12,9 +12,6 @@ import android.media.ToneGenerator;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
-import android.speech.RecognitionListener;
-import android.speech.RecognizerIntent;
-import android.speech.SpeechRecognizer;
 import android.telephony.TelephonyManager;
 import android.text.InputType;
 import android.view.Gravity;
@@ -43,7 +40,7 @@ import java.util.Set;
 public class MainActivity extends Activity {
 
     private EspeakNative espeakEngine;
-    private SpeechRecognizer speechRecognizer;
+    private OfflineHebrewSttEngine sttEngine;
     private AudioManager audioManager;
     private Handler uiHandler = new Handler();
 
@@ -67,7 +64,7 @@ public class MainActivity extends Activity {
 
     private boolean isEngineReady = false;
     private boolean isSpeakerOn = false;
-    private int currentRate = 130;
+    private int currentRate = 132;
 
     private ArrayAdapter<String> autoCompleteAdapter;
     private List<String> dictionaryWords;
@@ -98,13 +95,12 @@ public class MainActivity extends Activity {
 
         tvRate.setText(String.valueOf(currentRate));
         audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        sttEngine = new OfflineHebrewSttEngine(this);
 
         setupAutoCompleteDictionary();
         setupQuickButtonsBar();
         initEmbeddedEspeak();
-        setupSpeechRecognizer();
 
-        // חיוג אופציונלי רק בלחיצה על כפתור "חייג"
         btnCall.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -117,7 +113,6 @@ public class MainActivity extends Activity {
             }
         });
 
-        // כפתור נפרד להגדרת או שינוי המספר בכל עת
         btnSetNumber.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -135,9 +130,11 @@ public class MainActivity extends Activity {
         btnListen.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                tvStatus.setText("מקשיב ידנית לקו...");
-                startThinkingAnimation("Gemini מקשיב ומתמלל...");
-                startListeningToCall();
+                if (sttEngine.isListening()) {
+                    sttEngine.stopListening();
+                } else {
+                    triggerOfflineListening();
+                }
             }
         });
 
@@ -179,6 +176,52 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(View v) {
                 triggerSendFromInput();
+            }
+        });
+    }
+
+    private void triggerOfflineListening() {
+        btnListen.setText("עצור");
+        btnListen.setTextColor(Color.RED);
+        startThinkingAnimation("Gemini מקשיב ומפענח עברית...");
+
+        sttEngine.startListening(new OfflineHebrewSttEngine.SttCallback() {
+            @Override
+            public void onStatus(final String statusText) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        tvStatus.setText(statusText);
+                        tvThinkingText.setText(statusText);
+                    }
+                });
+            }
+
+            @Override
+            public void onResult(final String hebrewText) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        btnListen.setText("הקשב");
+                        btnListen.setTextColor(Color.parseColor("#B06000"));
+                        stopThinkingAnimation();
+                        addChatBubble(hebrewText, false);
+                        tvStatus.setText("פוענח בהצלחה");
+                    }
+                });
+            }
+
+            @Override
+            public void onError(final String errorMsg) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        btnListen.setText("הקשב");
+                        btnListen.setTextColor(Color.parseColor("#B06000"));
+                        stopThinkingAnimation();
+                        tvStatus.setText(errorMsg);
+                    }
+                });
             }
         });
     }
@@ -240,7 +283,7 @@ public class MainActivity extends Activity {
 
     private void setupQuickButtonsBar() {
         String[] quickPhrases = new String[]{
-                "כן", "לא", "תבדוק לי יומן", "מה הלוז שלי היום", "תשלח מייל", "תחזור על זה", "תודה"
+                "כן", "לא", "שלום", "תבדוק לי יומן", "מה הלוז שלי היום", "תשלח מייל", "תחזור על זה", "תודה"
         };
 
         for (final String phrase : quickPhrases) {
@@ -366,7 +409,7 @@ public class MainActivity extends Activity {
     }
 
     private void initEmbeddedEspeak() {
-        tvStatus.setText("טוען מנוע עברית...");
+        tvStatus.setText("טוען מנוע עברית אופליין...");
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -377,8 +420,8 @@ public class MainActivity extends Activity {
                     public void run() {
                         isEngineReady = ok;
                         if (ok) {
-                            tvStatus.setText("מוכן (לחיצה על בועה מקריאה שוב)");
-                            addChatBubble("Gemini מוכן! הקלד הודעה בעברית או בחר תגובה מהירה.", false);
+                            tvStatus.setText("מוכן (Whisper + eSpeak אופליין)");
+                            addChatBubble("Gemini אופליין מוכן! הקלד הודעה או לחץ 'הקשב' לתמלול.", false);
                         } else {
                             tvStatus.setText("שגיאה בטעינת מנוע הדיבור");
                         }
@@ -394,6 +437,7 @@ public class MainActivity extends Activity {
             return;
         }
 
+        sttEngine.stopListening();
         addChatBubble(rawHebrewMessage, true);
         final String phoneticText = HebrewPhoneticNormalizer.normalize(rawHebrewMessage);
 
@@ -423,9 +467,7 @@ public class MainActivity extends Activity {
                         uiHandler.postDelayed(new Runnable() {
                             @Override
                             public void run() {
-                                tvStatus.setText("מקשיב לתשובת הקו...");
-                                startThinkingAnimation("Gemini מקשיב ומתמלל...");
-                                startListeningToCall();
+                                triggerOfflineListening();
                             }
                         }, 450);
                     }
@@ -517,76 +559,10 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void startListeningToCall() {
-        if (speechRecognizer == null) {
-            stopThinkingAnimation();
-            tvStatus.setText("אין זיהוי דיבור במכשיר");
-            return;
-        }
-
-        try {
-            speechRecognizer.cancel();
-        } catch (Exception ignored) {}
-
-        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "he-IL");
-        intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L);
-
-        try {
-            speechRecognizer.startListening(intent);
-        } catch (Exception e) {
-            stopThinkingAnimation();
-            tvStatus.setText("שגיאה בהפעלת מיקרופון");
-        }
-    }
-
-    private void setupSpeechRecognizer() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            speechRecognizer = null;
-            return;
-        }
-        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
-        speechRecognizer.setRecognitionListener(new RecognitionListener() {
-            @Override public void onReadyForSpeech(Bundle params) {
-                tvStatus.setText("מקשיב כעת לקו...");
-            }
-            @Override public void onBeginningOfSpeech() {
-                tvStatus.setText("מזהה דיבור מהקו...");
-            }
-            @Override public void onRmsChanged(float rmsdB) {}
-            @Override public void onBufferReceived(byte[] buffer) {}
-
-            @Override
-            public void onEndOfSpeech() {
-                startThinkingAnimation("Gemini מתמלל תשובה...");
-            }
-
-            @Override
-            public void onError(int error) {
-                stopThinkingAnimation();
-                tvStatus.setText("לא נקלט דיבור (קוד " + error + ")");
-            }
-
-            @Override
-            public void onResults(Bundle results) {
-                stopThinkingAnimation();
-                ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                if (matches != null && !matches.isEmpty()) {
-                    addChatBubble(matches.get(0), false);
-                }
-                tvStatus.setText("מוכן לשליחה");
-            }
-
-            @Override public void onPartialResults(Bundle partialResults) {}
-            @Override public void onEvent(int eventType, Bundle params) {}
-        });
-    }
-
     @Override
     protected void onDestroy() {
-        if (speechRecognizer != null) {
-            speechRecognizer.destroy();
+        if (sttEngine != null) {
+            sttEngine.stopListening();
         }
         super.onDestroy();
     }
