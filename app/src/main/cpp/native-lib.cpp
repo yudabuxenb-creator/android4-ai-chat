@@ -21,12 +21,11 @@ Java_com_example_offlinecallchat_EspeakNative_init(JNIEnv *env, jobject thiz, js
 
     if (sampleRate > 0) {
         espeak_SetSynthCallback(synthCallback);
-        if (espeak_SetVoiceByName("he+m3") != EE_OK) {
-            espeak_SetVoiceByName("he");
-        }
-        espeak_SetParameter(espeakRATE, 135, 0);
-        espeak_SetParameter(espeakPITCH, 42, 0);
-        espeak_SetParameter(espeakWORDGAP, 2, 0);
+        espeak_SetVoiceByName("he");
+        espeak_SetParameter(espeakRATE, 130, 0);
+        espeak_SetParameter(espeakPITCH, 46, 0);
+        espeak_SetParameter(espeakRANGE, 60, 0);
+        espeak_SetParameter(espeakWORDGAP, 3, 0);
     }
     return sampleRate;
 }
@@ -40,11 +39,11 @@ extern "C" JNIEXPORT jshortArray JNICALL
 Java_com_example_offlinecallchat_EspeakNative_synthesizeHebrew(JNIEnv *env, jobject thiz, jstring text) {
     audioBuffer.clear();
     const char *utfText = env->GetStringUTFChars(text, nullptr);
-    std::string paddedText = std::string(" ") + utfText + " . ";
+    std::string cleanText(utfText);
     env->ReleaseStringUTFChars(text, utfText);
 
-    unsigned int size = paddedText.length() + 1;
-    espeak_Synth(paddedText.c_str(), size, 0, POS_CHARACTER, 0, espeakCHARS_UTF8, nullptr, nullptr);
+    // העברת 0 בגודל מונעת קריאת תווים עודפים בזיכרון כמספרים
+    espeak_Synth(cleanText.c_str(), 0, 0, POS_CHARACTER, 0, espeakCHARS_UTF8, nullptr, nullptr);
     espeak_Synchronize();
 
     jshortArray result = env->NewShortArray(audioBuffer.size());
