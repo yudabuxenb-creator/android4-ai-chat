@@ -21,9 +21,12 @@ Java_com_example_offlinecallchat_EspeakNative_init(JNIEnv *env, jobject thiz, js
 
     if (sampleRate > 0) {
         espeak_SetSynthCallback(synthCallback);
-        espeak_SetVoiceByName("he");
-        espeak_SetParameter(espeakRATE, 115, 0);
-        espeak_SetParameter(espeakWORDGAP, 3, 0);
+        if (espeak_SetVoiceByName("he+m3") != EE_OK) {
+            espeak_SetVoiceByName("he");
+        }
+        espeak_SetParameter(espeakRATE, 135, 0);
+        espeak_SetParameter(espeakPITCH, 42, 0);
+        espeak_SetParameter(espeakWORDGAP, 2, 0);
     }
     return sampleRate;
 }
@@ -32,7 +35,7 @@ extern "C" JNIEXPORT jshortArray JNICALL
 Java_com_example_offlinecallchat_EspeakNative_synthesizeHebrew(JNIEnv *env, jobject thiz, jstring text) {
     audioBuffer.clear();
     const char *utfText = env->GetStringUTFChars(text, nullptr);
-    std::string paddedText = std::string("  ") + utfText + " . . ";
+    std::string paddedText = std::string(" ") + utfText + " . ";
     env->ReleaseStringUTFChars(text, utfText);
 
     unsigned int size = paddedText.length() + 1;
