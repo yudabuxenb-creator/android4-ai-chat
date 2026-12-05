@@ -13,6 +13,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
+      - name: Install build tools and compile espeak-ng data
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake libtool pkg-config make gcc g++ git
+          git clone --depth 1 https://github.com/espeak-ng/espeak-ng.git /tmp/espeak-ng
+          cd /tmp/espeak-ng
+          ./autogen.sh
+          ./configure --prefix=/usr
+          make -j$(nproc)
+          mkdir -p $GITHUB_WORKSPACE/app/src/main/cpp/espeak-ng
+          cp -r src/include src/libespeak-ng $GITHUB_WORKSPACE/app/src/main/cpp/espeak-ng/
+          mkdir -p $GITHUB_WORKSPACE/app/src/main/assets/espeak-ng-data
+          cp -r espeak-ng-data/* $GITHUB_WORKSPACE/app/src/main/assets/espeak-ng-data/
+
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
