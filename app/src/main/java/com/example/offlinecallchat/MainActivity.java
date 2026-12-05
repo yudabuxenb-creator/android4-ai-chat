@@ -36,10 +36,8 @@ import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 public class MainActivity extends Activity {
@@ -69,7 +67,7 @@ public class MainActivity extends Activity {
 
     private boolean isEngineReady = false;
     private boolean isSpeakerOn = false;
-    private int currentRate = 135;
+    private int currentRate = 130;
 
     private ArrayAdapter<String> autoCompleteAdapter;
     private List<String> dictionaryWords;
@@ -98,6 +96,7 @@ public class MainActivity extends Activity {
         ivThinkingStar = (ImageView) findViewById(R.id.ivThinkingStar);
         tvThinkingText = (TextView) findViewById(R.id.tvThinkingText);
 
+        tvRate.setText(String.valueOf(currentRate));
         audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
 
         setupAutoCompleteDictionary();
@@ -105,7 +104,7 @@ public class MainActivity extends Activity {
         initEmbeddedEspeak();
         setupSpeechRecognizer();
 
-        // חיוג אופציונלי רק בלחיצה על הכפתור
+        // חיוג אופציונלי רק בלחיצה על כפתור "חייג"
         btnCall.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -137,7 +136,7 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(View v) {
                 tvStatus.setText("מקשיב ידנית לקו...");
-                startThinkingAnimation("מקשיב ומתמלל...");
+                startThinkingAnimation("Gemini מקשיב ומתמלל...");
                 startListeningToCall();
             }
         });
@@ -293,25 +292,6 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
     }
 
-    private String applyHebrewPronunciationFixes(String rawText) {
-        Map<String, String> fixes = new HashMap<String, String>();
-        fixes.put("לוז", "לוּז");
-        fixes.put("מייל", "מֵייל");
-        fixes.put("גימייל", "גִ'ימֵייל");
-        fixes.put("ג'ימייל", "גִ'ימֵייל");
-        fixes.put("וואטסאפ", "וָואטְסְאַפּ");
-        fixes.put("יומן", "יוֹמָן");
-        fixes.put("שלום", "שָׁלוֹם");
-        fixes.put("תבדוק", "תִּבְדּוֹק");
-        fixes.put("תשלח", "תִּשְׁלַח");
-
-        String result = rawText;
-        for (Map.Entry<String, String> entry : fixes.entrySet()) {
-            result = result.replace(entry.getKey(), entry.getValue());
-        }
-        return result;
-    }
-
     private void setupAutoCompleteDictionary() {
         prefs = getSharedPreferences("hebrew_words_prefs", MODE_PRIVATE);
 
@@ -386,7 +366,7 @@ public class MainActivity extends Activity {
     }
 
     private void initEmbeddedEspeak() {
-        tvStatus.setText("טוען מנוע דיבור עברי...");
+        tvStatus.setText("טוען מנוע עברית...");
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -398,7 +378,7 @@ public class MainActivity extends Activity {
                         isEngineReady = ok;
                         if (ok) {
                             tvStatus.setText("מוכן (לחיצה על בועה מקריאה שוב)");
-                            addChatBubble("מוכן לשיחה! הקלד הודעה או בחר תגובה מהירה.", false);
+                            addChatBubble("Gemini מוכן! הקלד הודעה בעברית או בחר תגובה מהירה.", false);
                         } else {
                             tvStatus.setText("שגיאה בטעינת מנוע הדיבור");
                         }
@@ -415,9 +395,9 @@ public class MainActivity extends Activity {
         }
 
         addChatBubble(rawHebrewMessage, true);
-        final String phoneticText = applyHebrewPronunciationFixes(rawHebrewMessage);
+        final String phoneticText = HebrewPhoneticNormalizer.normalize(rawHebrewMessage);
 
-        startThinkingAnimation("מקריא לקו...");
+        startThinkingAnimation("Gemini מקריא בעברית...");
         tvStatus.setText("מקריא...");
 
         TelephonyManager tm = (TelephonyManager) getSystemService(Context.TELEPHONY_SERVICE);
@@ -444,7 +424,7 @@ public class MainActivity extends Activity {
                             @Override
                             public void run() {
                                 tvStatus.setText("מקשיב לתשובת הקו...");
-                                startThinkingAnimation("מקשיב ומתמלל...");
+                                startThinkingAnimation("Gemini מקשיב ומתמלל...");
                                 startListeningToCall();
                             }
                         }, 450);
@@ -579,7 +559,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onEndOfSpeech() {
-                startThinkingAnimation("מתמלל תשובה...");
+                startThinkingAnimation("Gemini מתמלל תשובה...");
             }
 
             @Override
