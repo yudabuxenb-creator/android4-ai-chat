@@ -3,7 +3,6 @@ package com.example.offlinecallchat;
 import android.content.Context;
 import android.content.res.AssetManager;
 import android.media.AudioFormat;
-import android.media.AudioManager;
 import android.media.AudioTrack;
 
 import java.io.File;
@@ -25,9 +24,21 @@ public class EspeakNative {
 
     public boolean setup(Context context) {
         File dataDir = new File(context.getFilesDir(), "espeak-ng-data");
-        if (!dataDir.exists()) {
+        File phontabFile = new File(dataDir, "phontab");
+
+        // אם קיימת תיקייה פגומה מההרצה הקודמת - מחק אותה
+        if (dataDir.exists() && !phontabFile.isFile()) {
+            deleteRecursive(dataDir);
+        }
+
+        if (!phontabFile.isFile()) {
             copyAssetFolder(context.getAssets(), "espeak-ng-data", dataDir.getAbsolutePath());
         }
+
+        if (!phontabFile.isFile()) {
+            return false;
+        }
+
         int rate = init(context.getFilesDir().getAbsolutePath());
         if (rate > 0) {
             sampleRate = rate;
@@ -58,7 +69,6 @@ public class EspeakNative {
         track.write(pcmData, 0, pcmData.length);
         track.play();
 
-        // המתנה לסיום הניגון לפי אורך הדגימות
         long durationMs = (long) ((pcmData.length / (float) sampleRate) * 1000) + 150;
         try {
             Thread.sleep(durationMs);
@@ -72,15 +82,14 @@ public class EspeakNative {
 
     private void copyAssetFolder(AssetManager assetManager, String fromAssetPath, String toPath) {
         try {
-            String[] files = assetManager.list(fromAssetPath);
-            new File(toPath).mkdirs();
-            if (files == null) return;
-            for (String file : files) {
-                if (file.contains(".")) {
-                    copyAsset(assetManager, fromAssetPath + "/" + file, toPath + "/" + file);
-                } else {
-                    copyAssetFolder(assetManager, fromAssetPath + "/" + file, toPath + "/" + file);
+            String[] children = assetManager.list(fromAssetPath);
+            if (children != null && children.length > 0) {
+                new File(toPath).mkdirs();
+                for (String child : children) {
+                    copyAssetFolder(assetManager, fromAssetPath + "/" + child, toPath + "/" + child);
                 }
+            } else {
+                copyAsset(assetManager, fromAssetPath, toPath);
             }
         } catch (Exception e) {
             e.printStackTrace();
@@ -88,9 +97,12 @@ public class EspeakNative {
     }
 
     private void copyAsset(AssetManager assetManager, String fromAssetPath, String toPath) throws IOException {
+        File outFile = new File(toPath);
+        if (outFile.getParentFile() != null) {
+            outFile.getParentFile().mkdirs();
+        }
         InputStream in = assetManager.open(fromAssetPath);
-        new File(toPath).createNewFile();
-        FileOutputStream out = new FileOutputStream(toPath);
+        FileOutputStream out = new FileOutputStream(outFile);
         byte[] buffer = new byte[4096];
         int read;
         while ((read = in.read(buffer)) != -1) {
@@ -99,5 +111,17 @@ public class EspeakNative {
         in.close();
         out.flush();
         out.close();
+    }
+
+    private void deleteRecursive(File fileOrDirectory) {
+        if (fileOrDirectory.isDirectory()) {
+            File[] children = fileOrDirectory.listFiles();
+            if (children != null) {
+                for (File child : children) {
+                    deleteRecursive(child);
+                }
+            }
+        }
+        fileOrDirectory.delete();
     }
 }
