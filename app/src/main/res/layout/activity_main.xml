@@ -2,104 +2,59 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FFFFFF"
-    android:orientation="vertical">
+    android:orientation="vertical"
+    android:background="#F8F9FA"
+    android:padding="8dp">
 
-    <!-- סרגל עליון בסגנון Gemini -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#FFFFFF"
-        android:elevation="2dp"
-        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="12dp">
+        android:gravity="center_vertical"
+        android:paddingBottom="6dp">
 
-        <ImageView
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:src="@drawable/ic_gemini_star" />
-
-        <LinearLayout
+        <TextView
+            android:id="@+id/tvStatus"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_marginLeft="8dp"
             android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Gemini"
-                android:textColor="#1F1F1F"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tvStatus"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="מאתחל מנוע דיבור..."
-                android:textColor="#5F6368"
-                android:textSize="12sp" />
-        </LinearLayout>
+            android:text="טוען..."
+            android:textSize="13sp"
+            android:textColor="#444444" />
 
         <Button
             android:id="@+id/btnSpeaker"
             android:layout_width="wrap_content"
             android:layout_height="36dp"
-            android:background="@drawable/bg_bubble_user"
-            android:paddingLeft="12dp"
-            android:paddingRight="12dp"
             android:text="רמקול: כבוי"
-            android:textColor="#1A73E8"
             android:textSize="12sp"
-            android:textStyle="bold" />
+            android:textColor="#1A73E8"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp" />
     </LinearLayout>
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="#EEEEEE" />
-
-    <!-- אזור השיחה עם בועות צ'אט -->
     <ScrollView
         android:id="@+id/scrollView"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:padding="12dp">
+        android:background="#FFFFFF"
+        android:padding="8dp">
 
         <LinearLayout
             android:id="@+id/chatContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                android:gravity="center"
-                android:text="שלום יהודה, איך אפשר לעזור בשיחה?"
-                android:textColor="#4285F4"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+            android:orientation="vertical" />
     </ScrollView>
 
-    <!-- שורת חשיבה אנימטיבית בזמן המתנה לתשובה מהקו -->
     <LinearLayout
         android:id="@+id/layoutThinking"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingLeft="16dp"
-        android:paddingRight="16dp"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp"
+        android:gravity="center_vertical"
+        android:padding="6dp"
         android:visibility="gone">
 
         <ImageView
@@ -112,51 +67,38 @@
             android:id="@+id/tvThinkingText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
             android:layout_marginLeft="8dp"
-            android:text="Gemini חושב..."
-            android:textColor="#5F6368"
-            android:textSize="14sp"
-            android:textStyle="italic" />
+            android:text="מקריא..."
+            android:textSize="13sp"
+            android:textColor="#1A73E8" />
     </LinearLayout>
 
-    <!-- שורת הקלדה למטה בסגנון Gemini -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#FFFFFF"
-        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="10dp">
+        android:gravity="center_vertical"
+        android:paddingTop="6dp">
 
-        <EditText
+        <AutoCompleteTextView
             android:id="@+id/etMessage"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:background="@drawable/bg_input_box"
-            android:hint="שאל את Gemini..."
-            android:inputType="textMultiLine"
-            android:maxLines="3"
-            android:paddingLeft="16dp"
-            android:paddingTop="10dp"
-            android:paddingRight="16dp"
-            android:paddingBottom="10dp"
-            android:textColor="#1F1F1F"
-            android:textSize="15sp" />
+            android:hint="הקלד הודעה בעברית..."
+            android:inputType="text|textCapSentences|textAutoCorrect|textAutoComplete"
+            android:completionThreshold="1"
+            android:dropDownHeight="150dp"
+            android:textSize="15sp"
+            android:padding="10dp" />
 
         <Button
             android:id="@+id/btnSend"
             android:layout_width="wrap_content"
-            android:layout_height="42dp"
-            android:layout_marginStart="8dp"
-            android:layout_marginLeft="8dp"
-            android:background="@drawable/bg_bubble_user"
-            android:paddingLeft="16dp"
-            android:paddingRight="16dp"
+            android:layout_height="wrap_content"
             android:text="שלח"
-            android:textColor="#1A73E8"
-            android:textStyle="bold" />
+            android:textSize="14sp"
+            android:layout_marginLeft="6dp" />
     </LinearLayout>
 
 </LinearLayout>
