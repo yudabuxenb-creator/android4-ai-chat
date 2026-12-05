@@ -22,7 +22,8 @@ Java_com_example_offlinecallchat_EspeakNative_init(JNIEnv *env, jobject thiz, js
     if (sampleRate > 0) {
         espeak_SetSynthCallback(synthCallback);
         espeak_SetVoiceByName("he");
-        espeak_SetParameter(espeakRATE, 155, 0);
+        espeak_SetParameter(espeakRATE, 115, 0);
+        espeak_SetParameter(espeakWORDGAP, 3, 0);
     }
     return sampleRate;
 }
@@ -31,12 +32,12 @@ extern "C" JNIEXPORT jshortArray JNICALL
 Java_com_example_offlinecallchat_EspeakNative_synthesizeHebrew(JNIEnv *env, jobject thiz, jstring text) {
     audioBuffer.clear();
     const char *utfText = env->GetStringUTFChars(text, nullptr);
-    unsigned int size = strlen(utfText) + 1;
-
-    espeak_Synth(utfText, size, 0, POS_CHARACTER, 0, espeakCHARS_UTF8, nullptr, nullptr);
-    espeak_Synchronize();
-
+    std::string paddedText = std::string("  ") + utfText + " . . ";
     env->ReleaseStringUTFChars(text, utfText);
+
+    unsigned int size = paddedText.length() + 1;
+    espeak_Synth(paddedText.c_str(), size, 0, POS_CHARACTER, 0, espeakCHARS_UTF8, nullptr, nullptr);
+    espeak_Synchronize();
 
     jshortArray result = env->NewShortArray(audioBuffer.size());
     if (!audioBuffer.empty()) {
