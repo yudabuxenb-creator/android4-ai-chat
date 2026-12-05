@@ -20,6 +20,7 @@ public class EspeakNative {
     private boolean isInitialized = false;
 
     public native int init(String dataPath);
+    public native void setRate(int rate);
     public native short[] synthesizeHebrew(String text);
 
     public boolean setup(Context context) {
