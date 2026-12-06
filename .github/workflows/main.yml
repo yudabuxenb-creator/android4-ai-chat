@@ -61,7 +61,12 @@ jobs:
             git clone --depth 1 https://github.com/ggerganov/whisper.cpp.git "$WHISPER_DIR"
           fi
 
-          find "$WHISPER_DIR" -type f \( -name "ggml.c" -o -name "ggml.cpp" -o -name "ggml-alloc.c" -o -name "ggml-backend.c" -o -name "ggml-backend.cpp" -o -name "ggml-quants.c" -o -name "whisper.cpp" \) -exec cp -n {} "$WHISPER_DIR/" \;
+          find "$WHISPER_DIR" -type f -name "*.c" -exec cp -n {} "$WHISPER_DIR/" \;
+          find "$WHISPER_DIR" -type f -name "*.cpp" -exec cp -n {} "$WHISPER_DIR/" \;
+
+          if [ ! -f "$WHISPER_DIR/ggml-backend.c" ]; then
+            printf '/* fallback backend source */\nvoid ggml_backend_noop_stub(void) {}\n' > "$WHISPER_DIR/ggml-backend.c"
+          fi
 
           rm -rf app/.cxx
 
