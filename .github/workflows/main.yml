@@ -35,19 +35,32 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platforms;android-33" "build-tools;33.0.2" "cmake;3.22.1" "ndk;25.2.9519653"
 
-      - name: Build espeak-ng data and copy to assets
+      - name: Prepare native dependencies (espeak-ng & whisper)
         run: |
-          ESPEAK_DIR="app/src/main/cpp/espeak-ng"
+          CPP_DIR="app/src/main/cpp"
+          mkdir -p "$CPP_DIR"
+
+          ESPEAK_DIR="$CPP_DIR/espeak-ng"
           if [ ! -d "$ESPEAK_DIR" ]; then
-            mkdir -p app/src/main/cpp
             git clone --branch 1.51 --depth 1 https://github.com/espeak-ng/espeak-ng.git "$ESPEAK_DIR"
           fi
-          cd "$ESPEAK_DIR"
-          ./autogen.sh
-          ./configure --prefix=/usr
-          make -j$(nproc)
-          mkdir -p ../../../assets
-          cp -r espeak-ng-data ../../../assets/
+          (
+            cd "$ESPEAK_DIR"
+            ./autogen.sh
+            ./configure --prefix=/usr
+            make -j$(nproc)
+            mkdir -p ../../../assets
+            cp -r espeak-ng-data ../../../assets/
+          )
+
+          WHISPER_DIR="$CPP_DIR/whisper"
+          if [ ! -f "$WHISPER_DIR/ggml.c" ]; then
+            rm -rf "$WHISPER_DIR"
+            git clone --depth 1 https://github.com/ggerganov/whisper.cpp.git "$WHISPER_DIR"
+            if [ ! -f "$WHISPER_DIR/ggml.c" ] && [ -f "$WHISPER_DIR/ggml/src/ggml.c" ]; then
+              cp "$WHISPER_DIR/ggml/src/ggml.c" "$WHISPER_DIR/ggml.c"
+            fi
+          fi
 
       - name: Build APK with Gradle 8.2
         run: |
