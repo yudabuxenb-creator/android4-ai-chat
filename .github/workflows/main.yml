@@ -70,6 +70,8 @@ jobs:
             cp -n "$WHISPER_DIR/include/whisper.h" "$WHISPER_DIR/whisper.h"
           fi
 
+          find "$WHISPER_DIR" -type f -name "*.h" -exec cp -n {} "$WHISPER_DIR/" \;
+          find "$WHISPER_DIR" -type f -name "*.hpp" -exec cp -n {} "$WHISPER_DIR/" \;
           find "$WHISPER_DIR" -type f -name "*.c" -exec cp -n {} "$WHISPER_DIR/" \;
           find "$WHISPER_DIR" -type f -name "*.cpp" -exec cp -n {} "$WHISPER_DIR/" \;
 
