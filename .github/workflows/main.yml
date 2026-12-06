@@ -86,9 +86,9 @@ jobs:
             done
           fi
 
-          for inc in $(grep -rhE '#include\s+"[^"]+"' "$WHISPER_DIR" | sed -E 's/.*#include\s+"([^"]+)".*/\1/' | sort -u); do
+          for inc in $(grep -rhE '#include\s+["<][^">]+["\>]' "$WHISPER_DIR" | sed -E 's/.*#include\s+["<]([^">]+)["\>].*/\1/' | sort -u); do
             case "$inc" in
-              string.h|cstring|stdlib.h|stdio.h|stdint.h|stdbool.h|math.h|assert.h|errno.h|ctype.h|limits.h|stddef.h|stdarg.h|inttypes.h|time.h|pthread.h|unistd.h|fcntl.h|sys/*)
+              string.h|cstring|stdlib.h|stdio.h|stdint.h|stdbool.h|math.h|assert.h|errno.h|ctype.h|limits.h|stddef.h|stdarg.h|inttypes.h|time.h|pthread.h|unistd.h|fcntl.h|sys/*|arm_neon.h|immintrin.h|emmintrin.h|xmmintrin.h|smmintrin.h|tmmintrin.h|wmmintrin.h|pmmintrin.h)
                 continue
                 ;;
             esac
