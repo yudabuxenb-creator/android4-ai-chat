@@ -59,45 +59,41 @@ jobs:
             git clone --depth 1 https://github.com/ggerganov/whisper.cpp.git "$WHISPER_DIR"
           fi
 
-          grep -rl "auto-generated header stub" "$WHISPER_DIR" 2>/dev/null | xargs -r rm -f || true
-          grep -rl "auto-generated stub" "$WHISPER_DIR" 2>/dev/null | xargs -r rm -f || true
+          find "$WHISPER_DIR" -type f -exec grep -l "auto-generated" {} + 2>/dev/null | xargs -r rm -f
 
           if [ -f "$CPP_DIR/CMakeLists.txt" ]; then
             cp -n "$CPP_DIR/CMakeLists.txt" "$CPP_DIR/CMakeLists.txt.orig"
-            cat <<'EOF' > /tmp/patch_cmake.py
+            python3 - <<'PY'
 from pathlib import Path
-import re
 
 cpp_dir = Path("app/src/main/cpp")
 cmake_path = cpp_dir / "CMakeLists.txt"
-text = cmake_path.read_text(encoding="utf-8")
+lines = cmake_path.read_text(encoding="utf-8").splitlines()
 
-problematic_tokens = ("openvino", "vulkan", "cuda", "metal", "clblast", "hipblas", "sycl")
-source_pattern = re.compile(r"[A-Za-z0-9_./-]+\.(?:c|cc|cpp|cxx)")
+bad_tokens = ("openvino", "vulkan", "cuda", "metal", "clblast", "hipblas", "sycl")
+exts = (".c", ".cc", ".cpp", ".cxx")
 
-filtered_lines = []
-for line in text.splitlines():
-    stripped = line.strip()
-    if any(tok in stripped.lower() for tok in problematic_tokens):
+out = []
+for line in lines:
+    low = line.lower()
+    if any(tok in low for tok in bad_tokens):
         continue
-    matches = source_pattern.findall(stripped)
     missing = False
-    for rel in matches:
-        candidate = cpp_dir / rel
-        if not candidate.exists():
-            found_files = list(cpp_dir.rglob(Path(rel).name))
-            if found_files:
-                real_rel = found_files[0].relative_to(cpp_dir).as_posix()
-                line = line.replace(rel, real_rel)
-            else:
-                missing = True
-                break
+    for token in line.replace('"', ' ').split():
+        clean = token.strip("();")
+        if clean.endswith(exts):
+            if not (cpp_dir / clean).exists():
+                found = list(cpp_dir.rglob(Path(clean).name))
+                if found:
+                    line = line.replace(clean, found[0].relative_to(cpp_dir).as_posix())
+                else:
+                    missing = True
+                    break
     if not missing:
-        filtered_lines.append(line)
+        out.append(line)
 
-cmake_path.write_text("\n".join(filtered_lines) + "\n", encoding="utf-8")
-EOF
-            python3 /tmp/patch_cmake.py
+cmake_path.write_text("\n".join(out) + "\n", encoding="utf-8")
+PY
           fi
 
           rm -rf app/.cxx
