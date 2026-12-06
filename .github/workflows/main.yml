@@ -54,12 +54,12 @@ jobs:
           )
 
           WHISPER_DIR="$CPP_DIR/whisper"
-          if [ ! -f "$WHISPER_DIR/ggml.c" ]; then
-            rm -rf "$WHISPER_DIR"
-            git clone --depth 1 https://github.com/ggerganov/whisper.cpp.git "$WHISPER_DIR"
-            if [ ! -f "$WHISPER_DIR/ggml.c" ] && [ -f "$WHISPER_DIR/ggml/src/ggml.c" ]; then
-              cp "$WHISPER_DIR/ggml/src/ggml.c" "$WHISPER_DIR/ggml.c"
+          if [ ! -f "$WHISPER_DIR/ggml-alloc.c" ]; then
+            if [ ! -d "$WHISPER_DIR/.git" ]; then
+              rm -rf "$WHISPER_DIR"
+              git clone --depth 1 https://github.com/ggerganov/whisper.cpp.git "$WHISPER_DIR"
             fi
+            find "$WHISPER_DIR" -type f \( -name "ggml*.c" -o -name "ggml*.h" \) -exec cp -n {} "$WHISPER_DIR/" \;
           fi
 
       - name: Build APK with Gradle 8.2
