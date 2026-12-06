@@ -58,14 +58,20 @@ jobs:
             rm -rf "$WHISPER_DIR"
             git clone --depth 1 https://github.com/ggerganov/whisper.cpp.git "$WHISPER_DIR"
           fi
-          find "$WHISPER_DIR" -type f \( -name "ggml*.c" -o -name "ggml*.h" \) -exec cp -n {} "$WHISPER_DIR/" \;
+          find "$WHISPER_DIR" -type f \( -name "ggml*.c" -o -name "ggml*.cpp" -o -name "ggml*.h" -o -name "whisper.cpp" -o -name "whisper.h" \) -exec cp -n {} "$WHISPER_DIR/" \;
 
           if [ -f "$CPP_DIR/CMakeLists.txt" ]; then
-            for req in $(grep -oE 'whisper/[A-Za-z0-9_.-]+\.c' "$CPP_DIR/CMakeLists.txt" | sort -u); do
+            for req in $(grep -oE 'whisper/[A-Za-z0-9_./-]+' "$CPP_DIR/CMakeLists.txt" | sort -u); do
               target="$CPP_DIR/$req"
-              if [ ! -f "$target" ]; then
+              if [ ! -e "$target" ]; then
+                base=$(basename "$req")
+                found=$(find "$WHISPER_DIR" -name "$base" -type f | head -n 1)
                 mkdir -p "$(dirname "$target")"
-                echo "/* auto-generated stub for missing $req */" > "$target"
+                if [ -n "$found" ]; then
+                  cp "$found" "$target"
+                else
+                  echo "/* auto-generated stub for missing $req */" > "$target"
+                fi
               fi
             done
           fi
