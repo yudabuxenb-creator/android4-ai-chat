@@ -61,16 +61,7 @@ jobs:
           find "$WHISPER_DIR" -type f \( -name "ggml*.c" -o -name "ggml*.cpp" -o -name "ggml*.h" -o -name "whisper.cpp" -o -name "whisper.h" \) -exec cp -n {} "$WHISPER_DIR/" \;
 
           if [ ! -f "$WHISPER_DIR/ggml-version.h" ]; then
-            cat << 'EOF' > "$WHISPER_DIR/ggml-version.h"
-#ifndef GGML_VERSION_H
-#define GGML_VERSION_H
-#define GGML_VERSION_MAJOR 0
-#define GGML_VERSION_MINOR 0
-#define GGML_VERSION_PATCH 1
-#define GGML_VERSION "0.0.1"
-#define GGML_COMMIT "unknown"
-#endif
-EOF
+            printf '#ifndef GGML_VERSION_H\n#define GGML_VERSION_H\n#define GGML_VERSION_MAJOR 0\n#define GGML_VERSION_MINOR 0\n#define GGML_VERSION_PATCH 1\n#define GGML_VERSION "0.0.1"\n#define GGML_COMMIT "unknown"\n#endif\n' > "$WHISPER_DIR/ggml-version.h"
           fi
 
           if [ -f "$CPP_DIR/CMakeLists.txt" ]; then
@@ -83,7 +74,7 @@ EOF
                 if [ -n "$found" ]; then
                   cp "$found" "$target"
                 else
-                  echo "/* auto-generated stub for missing $req */" > "$target"
+                  echo "/* auto-generated stub */" > "$target"
                 fi
               fi
             done
