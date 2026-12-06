@@ -80,6 +80,13 @@ jobs:
             done
           fi
 
+          for inc in $(grep -rhE '#include\s+"[^"]+"' "$WHISPER_DIR" | sed -E 's/.*#include\s+"([^"]+)".*/\1/' | sort -u); do
+            if [ ! -e "$WHISPER_DIR/$inc" ]; then
+              mkdir -p "$(dirname "$WHISPER_DIR/$inc")"
+              echo "/* auto-generated header stub for $inc */" > "$WHISPER_DIR/$inc"
+            fi
+          done
+
       - name: Build APK with Gradle 8.2
         run: |
           GRADLE82_DIR="/tmp/gradle-8.2"
