@@ -35,7 +35,7 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platforms;android-33" "build-tools;33.0.2" "cmake;3.22.1" "ndk;25.2.9519653"
 
-      - name: Prepare native dependencies cleanly
+      - name: Prepare native dependencies
         run: |
           CPP_DIR="app/src/main/cpp"
           mkdir -p "$CPP_DIR"
@@ -57,43 +57,6 @@ jobs:
           if [ ! -d "$WHISPER_DIR/.git" ]; then
             rm -rf "$WHISPER_DIR"
             git clone --depth 1 https://github.com/ggerganov/whisper.cpp.git "$WHISPER_DIR"
-          fi
-
-          find "$WHISPER_DIR" -type f -exec grep -l "auto-generated" {} + 2>/dev/null | xargs -r rm -f
-
-          if [ -f "$CPP_DIR/CMakeLists.txt" ]; then
-            cp -n "$CPP_DIR/CMakeLists.txt" "$CPP_DIR/CMakeLists.txt.orig"
-            python3 - <<'PY'
-from pathlib import Path
-
-cpp_dir = Path("app/src/main/cpp")
-cmake_path = cpp_dir / "CMakeLists.txt"
-lines = cmake_path.read_text(encoding="utf-8").splitlines()
-
-bad_tokens = ("openvino", "vulkan", "cuda", "metal", "clblast", "hipblas", "sycl")
-exts = (".c", ".cc", ".cpp", ".cxx")
-
-out = []
-for line in lines:
-    low = line.lower()
-    if any(tok in low for tok in bad_tokens):
-        continue
-    missing = False
-    for token in line.replace('"', ' ').split():
-        clean = token.strip("();")
-        if clean.endswith(exts):
-            if not (cpp_dir / clean).exists():
-                found = list(cpp_dir.rglob(Path(clean).name))
-                if found:
-                    line = line.replace(clean, found[0].relative_to(cpp_dir).as_posix())
-                else:
-                    missing = True
-                    break
-    if not missing:
-        out.append(line)
-
-cmake_path.write_text("\n".join(out) + "\n", encoding="utf-8")
-PY
           fi
 
           rm -rf app/.cxx
