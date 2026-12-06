@@ -49,13 +49,16 @@ jobs:
           mkdir -p ../../../assets
           cp -r espeak-ng-data ../../../assets/
 
-      - name: Build APK with Gradle
+      - name: Force Gradle 8.2 and Build APK
         run: |
           GRADLEW_PATH=$(find . -maxdepth 4 -name "gradlew" | head -n 1)
           if [ -n "$GRADLEW_PATH" ]; then
             PROJECT_DIR=$(dirname "$GRADLEW_PATH")
             cd "$PROJECT_DIR"
             chmod +x ./gradlew
+            if [ -f "gradle/wrapper/gradle-wrapper.properties" ]; then
+              sed -i 's|distributionUrl=.*|distributionUrl=https\\://services.gradle.org/distributions/gradle-8.2-bin.zip|g' gradle/wrapper/gradle-wrapper.properties
+            fi
             ./gradlew assembleDebug --stacktrace
           else
             gradle assembleDebug --stacktrace
