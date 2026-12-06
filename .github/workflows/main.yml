@@ -75,6 +75,10 @@ jobs:
           find "$WHISPER_DIR" -type f -name "*.c" -exec cp -n {} "$WHISPER_DIR/" \;
           find "$WHISPER_DIR" -type f -name "*.cpp" -exec cp -n {} "$WHISPER_DIR/" \;
 
+          if [ ! -f "$WHISPER_DIR/ggml-version.h" ]; then
+            printf '#ifndef GGML_VERSION_H\n#define GGML_VERSION_H\n#define GGML_VERSION_MAJOR 0\n#define GGML_VERSION_MINOR 0\n#define GGML_VERSION_PATCH 1\n#define GGML_VERSION "0.0.1"\n#define GGML_COMMIT "unknown"\n#endif\n' > "$WHISPER_DIR/ggml-version.h"
+          fi
+
           if [ ! -f "$WHISPER_DIR/ggml-backend.c" ]; then
             printf '/* fallback backend source */\nvoid ggml_backend_noop_stub(void) {}\n' > "$WHISPER_DIR/ggml-backend.c"
           fi
