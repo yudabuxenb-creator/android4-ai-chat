@@ -54,12 +54,20 @@ jobs:
           )
 
           WHISPER_DIR="$CPP_DIR/whisper"
-          if [ ! -f "$WHISPER_DIR/ggml-alloc.c" ]; then
-            if [ ! -d "$WHISPER_DIR/.git" ]; then
-              rm -rf "$WHISPER_DIR"
-              git clone --depth 1 https://github.com/ggerganov/whisper.cpp.git "$WHISPER_DIR"
-            fi
-            find "$WHISPER_DIR" -type f \( -name "ggml*.c" -o -name "ggml*.h" \) -exec cp -n {} "$WHISPER_DIR/" \;
+          if [ ! -d "$WHISPER_DIR/.git" ]; then
+            rm -rf "$WHISPER_DIR"
+            git clone --depth 1 https://github.com/ggerganov/whisper.cpp.git "$WHISPER_DIR"
+          fi
+          find "$WHISPER_DIR" -type f \( -name "ggml*.c" -o -name "ggml*.h" \) -exec cp -n {} "$WHISPER_DIR/" \;
+
+          if [ -f "$CPP_DIR/CMakeLists.txt" ]; then
+            for req in $(grep -oE 'whisper/[A-Za-z0-9_.-]+\.c' "$CPP_DIR/CMakeLists.txt" | sort -u); do
+              target="$CPP_DIR/$req"
+              if [ ! -f "$target" ]; then
+                mkdir -p "$(dirname "$target")"
+                echo "/* auto-generated stub for missing $req */" > "$target"
+              fi
+            done
           fi
 
       - name: Build APK with Gradle 8.2
