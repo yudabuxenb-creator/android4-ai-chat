@@ -58,7 +58,7 @@ jobs:
             rm -rf "$WHISPER_DIR"
             git clone --depth 1 https://github.com/ggerganov/whisper.cpp.git "$WHISPER_DIR"
           fi
-          find "$WHISPER_DIR" -type f \( -name "ggml*.c" -o -name "ggml*.cpp" -o -name "ggml*.h" -o -name "whisper.cpp" -o -name "whisper.h" \) -exec cp -n {} "$WHISPER_DIR/" \;
+          find "$WHISPER_DIR" -type f \( -name "*.c" -o -name "*.cpp" -o -name "*.h" -o -name "*.hpp" \) -exec cp -n {} "$WHISPER_DIR/" \;
 
           if [ ! -f "$WHISPER_DIR/ggml-version.h" ]; then
             printf '#ifndef GGML_VERSION_H\n#define GGML_VERSION_H\n#define GGML_VERSION_MAJOR 0\n#define GGML_VERSION_MINOR 0\n#define GGML_VERSION_PATCH 1\n#define GGML_VERSION "0.0.1"\n#define GGML_COMMIT "unknown"\n#endif\n' > "$WHISPER_DIR/ggml-version.h"
