@@ -35,16 +35,10 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platforms;android-33" "build-tools;33.0.2" "cmake;3.22.1" "ndk;25.2.9519653"
 
-      - name: Prepare native dependencies (espeak-ng & whisper)
+      - name: Prepare native dependencies cleanly
         run: |
           CPP_DIR="app/src/main/cpp"
           mkdir -p "$CPP_DIR"
-
-          if [ -f "$CPP_DIR/native-lib.cpp" ]; then
-            if ! grep -q '#include <cstring>' "$CPP_DIR/native-lib.cpp"; then
-              printf '#include <cstring>\n#include <string.h>\n%s\n' "$(cat "$CPP_DIR/native-lib.cpp")" > "$CPP_DIR/native-lib.cpp"
-            fi
-          fi
 
           ESPEAK_DIR="$CPP_DIR/espeak-ng"
           if [ ! -d "$ESPEAK_DIR" ]; then
@@ -64,40 +58,50 @@ jobs:
             rm -rf "$WHISPER_DIR"
             git clone --depth 1 https://github.com/ggerganov/whisper.cpp.git "$WHISPER_DIR"
           fi
-          find "$WHISPER_DIR" -type f \( -name "*.c" -o -name "*.cpp" -o -name "*.h" -o -name "*.hpp" \) -exec cp -n {} "$WHISPER_DIR/" \;
 
-          # הסרת קבצי stub שנוצרו בטעות לכותרות מערכת / C++ / JNI
-          grep -rl "auto-generated header stub" "$WHISPER_DIR" 2>/dev/null | xargs -r rm -f
+          # מנקים stubs ישנים אם נוצרו בעבר
+          grep -rl "auto-generated header stub\|auto-generated stub" "$WHISPER_DIR" 2>/dev/null | xargs -r rm -f
 
-          if [ ! -f "$WHISPER_DIR/ggml-version.h" ]; then
-            printf '#ifndef GGML_VERSION_H\n#define GGML_VERSION_H\n#define GGML_VERSION_MAJOR 0\n#define GGML_VERSION_MINOR 0\n#define GGML_VERSION_PATCH 1\n#define GGML_VERSION "0.0.1"\n#define GGML_COMMIT "unknown"\n#endif\n' > "$WHISPER_DIR/ggml-version.h"
-          fi
-
+          # מוודאים שב-CMakeLists.txt כל קובץ מקור שמופיע ב-add_library קיים באמת, ואם לא — מסירים את השורה החסרה
           if [ -f "$CPP_DIR/CMakeLists.txt" ]; then
-            for req in $(grep -oE 'whisper/[A-Za-z0-9_./-]+' "$CPP_DIR/CMakeLists.txt" | sort -u); do
-              target="$CPP_DIR/$req"
-              if [ ! -e "$target" ]; then
-                base=$(basename "$req")
-                found=$(find "$WHISPER_DIR" -name "$base" -type f | head -n 1)
-                mkdir -p "$(dirname "$target")"
-                if [ -n "$found" ]; then
-                  cp "$found" "$target"
-                fi
-              fi
-            done
-          fi
+            cp -n "$CPP_DIR/CMakeLists.txt" "$CPP_DIR/CMakeLists.txt.orig"
+            python3 - <<'PY'
+from pathlib import Path
+import re
 
-          for inc in $(grep -rhE '#include\s+"[^"]+"' "$WHISPER_DIR" | sed -E 's/.*#include\s+"([^"]+)".*/\1/' | sort -u); do
-            case "$inc" in
-              string.h|cstring|stdlib.h|cstdlib|stdio.h|cstdio|stdint.h|cstdint|stdbool.h|cstdbool|math.h|cmath|float.h|cfloat|limits.h|climits|assert.h|cassert|errno.h|cerrno|ctype.h|cctype|stddef.h|cstddef|stdarg.h|cstdarg|inttypes.h|cinttypes|time.h|ctime|wchar.h|cwchar|vector|string|algorithm|array|atomic|mutex|thread|memory|functional|utility|type_traits|exception|stdexcept|iosfwd|iostream|fstream|sstream|jni.h|android/*|sys/*|bits/*|arm_neon.h|immintrin.h|emmintrin.h|xmmintrin.h|smmintrin.h|tmmintrin.h|wmmintrin.h|pmmintrin.h|pthread.h|unistd.h|fcntl.h|signal.h|csignal)
-                continue
-                ;;
-            esac
-            if [ ! -e "$WHISPER_DIR/$inc" ]; then
-              mkdir -p "$(dirname "$WHISPER_DIR/$inc")"
-              echo "/* auto-generated header stub for $inc */" > "$WHISPER_DIR/$inc"
-            fi
-          done
+cpp_dir = Path("app/src/main/cpp")
+cmake_path = cpp_dir / "CMakeLists.txt"
+text = cmake_path.read_text(encoding="utf-8")
+
+# מסירים שורות של קבצי מקור חסרים או קבצי ggml שדורשים תלויות חיצוניות (openvino/cl/vulkan/cuda/metal)
+problematic_tokens = ("openvino", "vulkan", "cuda", "metal", "clblast", "hipblas", "sycl")
+
+filtered_lines = []
+for line in text.splitlines():
+    stripped = line.strip()
+    if any(tok in stripped.lower() for tok in problematic_tokens):
+        continue
+    # בודקים אם בשורה יש נתיב לקובץ מקור יחסי ל-CPP_DIR
+    m = re.findall(r'([A-Za-z0-9_./-]+\.(?:c|cc|cpp|cxx))', stripped)
+    missing = False
+    for rel in m:
+        candidate = cpp_dir / rel
+        if not candidate.exists():
+            # מנסים לחפש את הקובץ בתוך whisper או espeak-ng
+            matches = list(cpp_dir.rglob(Path(rel).name))
+            if matches:
+                # מחליפים לנתיב היחסי האמיתי שנמצא
+                real_rel = matches[0].relative_to(cpp_dir).as_posix()
+                line = line.replace(rel, real_rel)
+            else:
+                missing = True
+                break
+    if not missing:
+        filtered_lines.append(line)
+
+cmake_path.write_text("\n".join(filtered_lines) + "\n", encoding="utf-8")
+PY
+          fi
 
           rm -rf app/.cxx
 
