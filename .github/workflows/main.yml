@@ -40,6 +40,12 @@ jobs:
           CPP_DIR="app/src/main/cpp"
           mkdir -p "$CPP_DIR"
 
+          if [ -f "$CPP_DIR/native-lib.cpp" ]; then
+            if ! grep -q '#include <cstring>' "$CPP_DIR/native-lib.cpp"; then
+              printf '#include <cstring>\n#include <string.h>\n%s\n' "$(cat "$CPP_DIR/native-lib.cpp")" > "$CPP_DIR/native-lib.cpp"
+            fi
+          fi
+
           ESPEAK_DIR="$CPP_DIR/espeak-ng"
           if [ ! -d "$ESPEAK_DIR" ]; then
             git clone --branch 1.51 --depth 1 https://github.com/espeak-ng/espeak-ng.git "$ESPEAK_DIR"
@@ -81,6 +87,11 @@ jobs:
           fi
 
           for inc in $(grep -rhE '#include\s+"[^"]+"' "$WHISPER_DIR" | sed -E 's/.*#include\s+"([^"]+)".*/\1/' | sort -u); do
+            case "$inc" in
+              string.h|cstring|stdlib.h|stdio.h|stdint.h|stdbool.h|math.h|assert.h|errno.h|ctype.h|limits.h|stddef.h|stdarg.h|inttypes.h|time.h|pthread.h|unistd.h|fcntl.h|sys/*)
+                continue
+                ;;
+            esac
             if [ ! -e "$WHISPER_DIR/$inc" ]; then
               mkdir -p "$(dirname "$WHISPER_DIR/$inc")"
               echo "/* auto-generated header stub for $inc */" > "$WHISPER_DIR/$inc"
