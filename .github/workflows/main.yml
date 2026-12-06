@@ -40,7 +40,8 @@ jobs:
       - name: Prepare native dependencies
         run: |
           CPP_DIR="app/src/main/cpp"
-          mkdir -p "$CPP_DIR"
+          ASSETS_DIR="app/src/main/assets"
+          mkdir -p "$CPP_DIR" "$ASSETS_DIR"
 
           ESPEAK_DIR="$CPP_DIR/espeak-ng"
           if [ ! -d "$ESPEAK_DIR" ]; then
@@ -51,9 +52,9 @@ jobs:
             ./autogen.sh
             ./configure --prefix=/usr
             make -j$(nproc)
-            mkdir -p ../../../assets
-            cp -r espeak-ng-data ../../../assets/
           )
+          rm -rf "$ASSETS_DIR/espeak-ng-data"
+          cp -r "$ESPEAK_DIR/espeak-ng-data" "$ASSETS_DIR/espeak-ng-data"
 
           WHISPER_DIR="$CPP_DIR/whisper"
           rm -rf "$WHISPER_DIR"
