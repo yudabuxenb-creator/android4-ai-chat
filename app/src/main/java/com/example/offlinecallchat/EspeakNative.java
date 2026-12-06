@@ -39,7 +39,7 @@ public class EspeakNative {
             return false;
         }
 
-        int rate = init(context.getFilesDir().getAbsolutePath());
+        int rate = init(dataDir.getAbsolutePath());
         if (rate > 0) {
             sampleRate = rate;
             isInitialized = true;
