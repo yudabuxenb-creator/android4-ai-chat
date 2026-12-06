@@ -119,12 +119,12 @@ public class OfflineHebrewSttEngine {
                             double avg = sum / (read / 2.0);
                             long now = System.currentTimeMillis();
 
-                            if (avg > 850) {
+                            if (avg > 420) {
                                 spoke = true;
                                 lastVoice = now;
                             }
 
-                            if ((spoke && now - lastVoice > 2000) || (now - start > 9000)) {
+                            if ((spoke && now - lastVoice > 2500) || (now - start > 14000)) {
                                 isListening = false;
                             }
                         }
