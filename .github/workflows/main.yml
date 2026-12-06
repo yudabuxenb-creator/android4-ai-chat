@@ -56,34 +56,11 @@ jobs:
           )
 
           WHISPER_DIR="$CPP_DIR/whisper"
-          if [ ! -d "$WHISPER_DIR/.git" ]; then
-            rm -rf "$WHISPER_DIR"
-            git clone --depth 1 https://github.com/ggerganov/whisper.cpp.git "$WHISPER_DIR"
-          fi
+          rm -rf "$WHISPER_DIR"
+          git clone --branch v1.5.4 --depth 1 https://github.com/ggerganov/whisper.cpp.git "$WHISPER_DIR"
 
           mkdir -p "$WHISPER_DIR/whisper"
-          if [ -f "$WHISPER_DIR/whisper.h" ]; then
-            cp -n "$WHISPER_DIR/whisper.h" "$WHISPER_DIR/whisper/whisper.h"
-          fi
-          if [ -f "$WHISPER_DIR/include/whisper.h" ]; then
-            cp -n "$WHISPER_DIR/include/whisper.h" "$WHISPER_DIR/whisper/whisper.h"
-            cp -n "$WHISPER_DIR/include/whisper.h" "$WHISPER_DIR/whisper.h"
-          fi
-
-          find "$WHISPER_DIR" -type f -name "*.h" -exec cp -n {} "$WHISPER_DIR/" \;
-          find "$WHISPER_DIR" -type f -name "*.hpp" -exec cp -n {} "$WHISPER_DIR/" \;
-          find "$WHISPER_DIR" -type f -name "*.c" -exec cp -n {} "$WHISPER_DIR/" \;
-          find "$WHISPER_DIR" -type f -name "*.cpp" -exec cp -n {} "$WHISPER_DIR/" \;
-
-          rm -f "$WHISPER_DIR/"*openvino*
-
-          if [ ! -f "$WHISPER_DIR/ggml-version.h" ]; then
-            printf '#ifndef GGML_VERSION_H\n#define GGML_VERSION_H\n#define GGML_VERSION_MAJOR 0\n#define GGML_VERSION_MINOR 0\n#define GGML_VERSION_PATCH 1\n#define GGML_VERSION "0.0.1"\n#define GGML_COMMIT "unknown"\n#endif\n' > "$WHISPER_DIR/ggml-version.h"
-          fi
-
-          if [ ! -f "$WHISPER_DIR/ggml-backend.c" ]; then
-            printf '/* fallback backend source */\nvoid ggml_backend_noop_stub(void) {}\n' > "$WHISPER_DIR/ggml-backend.c"
-          fi
+          cp -n "$WHISPER_DIR/whisper.h" "$WHISPER_DIR/whisper/whisper.h"
 
           rm -rf app/.cxx
 
