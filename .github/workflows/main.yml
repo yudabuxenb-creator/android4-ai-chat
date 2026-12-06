@@ -60,6 +60,19 @@ jobs:
           fi
           find "$WHISPER_DIR" -type f \( -name "ggml*.c" -o -name "ggml*.cpp" -o -name "ggml*.h" -o -name "whisper.cpp" -o -name "whisper.h" \) -exec cp -n {} "$WHISPER_DIR/" \;
 
+          if [ ! -f "$WHISPER_DIR/ggml-version.h" ]; then
+            cat << 'EOF' > "$WHISPER_DIR/ggml-version.h"
+#ifndef GGML_VERSION_H
+#define GGML_VERSION_H
+#define GGML_VERSION_MAJOR 0
+#define GGML_VERSION_MINOR 0
+#define GGML_VERSION_PATCH 1
+#define GGML_VERSION "0.0.1"
+#define GGML_COMMIT "unknown"
+#endif
+EOF
+          fi
+
           if [ -f "$CPP_DIR/CMakeLists.txt" ]; then
             for req in $(grep -oE 'whisper/[A-Za-z0-9_./-]+' "$CPP_DIR/CMakeLists.txt" | sort -u); do
               target="$CPP_DIR/$req"
