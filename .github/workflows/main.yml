@@ -66,6 +66,9 @@ jobs:
           fi
           find "$WHISPER_DIR" -type f \( -name "*.c" -o -name "*.cpp" -o -name "*.h" -o -name "*.hpp" \) -exec cp -n {} "$WHISPER_DIR/" \;
 
+          # הסרת קבצי stub שנוצרו בטעות לכותרות מערכת / C++ / JNI
+          grep -rl "auto-generated header stub" "$WHISPER_DIR" 2>/dev/null | xargs -r rm -f
+
           if [ ! -f "$WHISPER_DIR/ggml-version.h" ]; then
             printf '#ifndef GGML_VERSION_H\n#define GGML_VERSION_H\n#define GGML_VERSION_MAJOR 0\n#define GGML_VERSION_MINOR 0\n#define GGML_VERSION_PATCH 1\n#define GGML_VERSION "0.0.1"\n#define GGML_COMMIT "unknown"\n#endif\n' > "$WHISPER_DIR/ggml-version.h"
           fi
@@ -79,16 +82,14 @@ jobs:
                 mkdir -p "$(dirname "$target")"
                 if [ -n "$found" ]; then
                   cp "$found" "$target"
-                else
-                  echo "/* auto-generated stub */" > "$target"
                 fi
               fi
             done
           fi
 
-          for inc in $(grep -rhE '#include\s+["<][^">]+["\>]' "$WHISPER_DIR" | sed -E 's/.*#include\s+["<]([^">]+)["\>].*/\1/' | sort -u); do
+          for inc in $(grep -rhE '#include\s+"[^"]+"' "$WHISPER_DIR" | sed -E 's/.*#include\s+"([^"]+)".*/\1/' | sort -u); do
             case "$inc" in
-              string.h|cstring|stdlib.h|stdio.h|stdint.h|stdbool.h|math.h|assert.h|errno.h|ctype.h|limits.h|stddef.h|stdarg.h|inttypes.h|time.h|pthread.h|unistd.h|fcntl.h|sys/*|arm_neon.h|immintrin.h|emmintrin.h|xmmintrin.h|smmintrin.h|tmmintrin.h|wmmintrin.h|pmmintrin.h)
+              string.h|cstring|stdlib.h|cstdlib|stdio.h|cstdio|stdint.h|cstdint|stdbool.h|cstdbool|math.h|cmath|float.h|cfloat|limits.h|climits|assert.h|cassert|errno.h|cerrno|ctype.h|cctype|stddef.h|cstddef|stdarg.h|cstdarg|inttypes.h|cinttypes|time.h|ctime|wchar.h|cwchar|vector|string|algorithm|array|atomic|mutex|thread|memory|functional|utility|type_traits|exception|stdexcept|iosfwd|iostream|fstream|sstream|jni.h|android/*|sys/*|bits/*|arm_neon.h|immintrin.h|emmintrin.h|xmmintrin.h|smmintrin.h|tmmintrin.h|wmmintrin.h|pmmintrin.h|pthread.h|unistd.h|fcntl.h|signal.h|csignal)
                 continue
                 ;;
             esac
@@ -97,6 +98,8 @@ jobs:
               echo "/* auto-generated header stub for $inc */" > "$WHISPER_DIR/$inc"
             fi
           done
+
+          rm -rf app/.cxx
 
       - name: Build APK with Gradle 8.2
         run: |
