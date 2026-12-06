@@ -49,20 +49,21 @@ jobs:
           mkdir -p ../../../assets
           cp -r espeak-ng-data ../../../assets/
 
-      - name: Force Gradle 8.2 and Build APK
+      - name: Build APK with Gradle 8.2
         run: |
-          GRADLEW_PATH=$(find . -maxdepth 4 -name "gradlew" | head -n 1)
-          if [ -n "$GRADLEW_PATH" ]; then
-            PROJECT_DIR=$(dirname "$GRADLEW_PATH")
-            cd "$PROJECT_DIR"
-            chmod +x ./gradlew
-            if [ -f "gradle/wrapper/gradle-wrapper.properties" ]; then
-              sed -i 's|distributionUrl=.*|distributionUrl=https\\://services.gradle.org/distributions/gradle-8.2-bin.zip|g' gradle/wrapper/gradle-wrapper.properties
-            fi
-            ./gradlew assembleDebug --stacktrace
-          else
-            gradle assembleDebug --stacktrace
+          GRADLE82_DIR="/tmp/gradle-8.2"
+          if [ ! -x "$GRADLE82_DIR/bin/gradle" ]; then
+            curl -fsSL https://services.gradle.org/distributions/gradle-8.2-bin.zip -o /tmp/gradle-8.2-bin.zip
+            unzip -q -o /tmp/gradle-8.2-bin.zip -d /tmp
           fi
+
+          BUILD_GRADLE=$(find . -maxdepth 4 -name "build.gradle" -o -name "build.gradle.kts" | head -n 1)
+          if [ -n "$BUILD_GRADLE" ]; then
+            PROJECT_DIR=$(dirname "$BUILD_GRADLE")
+            cd "$PROJECT_DIR"
+          fi
+
+          "$GRADLE82_DIR/bin/gradle" assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
